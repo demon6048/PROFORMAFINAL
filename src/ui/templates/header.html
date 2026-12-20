@@ -1,0 +1,104 @@
+<header class="bg-white/95 backdrop-blur-md border-b border-gray-200 min-h-[4.25rem] py-2 flex flex-wrap items-center px-3 lg:px-5 justify-between gap-3 shrink-0 z-40 shadow-sm relative">
+    <!-- ZONA IZQUIERDA: Logo Empresa + Marca + Menú + Base de Datos + Dashboard -->
+    <div class="flex items-center gap-2 lg:gap-3 flex-wrap">
+        <div class="flex items-center gap-2.5">
+            <div id="headerLogoContainer" class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-corp via-brand-tech to-brand-accent flex items-center justify-center text-white shadow-lg shadow-brand-tech/30 shrink-0 overflow-hidden p-1">
+                <i data-lucide="cpu" class="w-6 h-6"></i>
+            </div>
+            <div class="flex flex-col">
+                <h1 id="headerBrandTitle" class="font-display font-black text-sm lg:text-base tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-brand-corp via-brand-tech to-brand-accent leading-none">PROFORMATECH</h1>
+                <div class="flex items-center gap-2 mt-1">
+                    <div id="cloudSyncIndicator" class="flex items-center gap-1 opacity-90 transition-all duration-300">
+                        <div class="w-2 h-2 rounded-full bg-amber-400"></div>
+                        <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Conectando...</span>
+                    </div>
+                    <span class="text-gray-300 text-[10px]">•</span>
+                    <div id="autosaveIndicator" class="flex items-center gap-1 text-[10px] text-cyan-700 font-bold" title="Tu borrador se sincroniza automáticamente en Firebase cada 5 segundos">
+                        <i data-lucide="save" class="w-3 h-3 text-cyan-500"></i>
+                        <span id="autosaveText">Auto 5s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hidden sm:block w-px h-7 bg-gray-200 mx-0.5"></div>
+
+        <!-- MENÚ DESPLEGABLE (A la izquierda) -->
+        <div class="relative">
+            <button onclick="window.toggleMenu()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition-all duration-200 flex items-center gap-2 font-bold border border-slate-200 shadow-sm text-xs">
+                <i data-lucide="menu" class="w-4 h-4 text-brand-corp"></i> <span>Menú</span>
+            </button>
+            
+            <div id="menuDropdown" class="hidden absolute left-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 transform origin-top-left transition-all">
+                <button onclick="window.openHistory(); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                    <i data-lucide="database" class="w-4 h-4 text-brand-accent"></i> BD Proformas
+                </button>
+                <button onclick="window.openContractModal(); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                    <i data-lucide="file-signature" class="w-4 h-4 text-rose-500"></i> Contratos
+                </button>
+                <button onclick="window.openCatalogModal(); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition-colors">
+                    <i data-lucide="layers" class="w-4 h-4 text-brand-light"></i> Catálogo
+                </button>
+                <button onclick="window.openProfitModal(); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-bold text-cyan-800 bg-cyan-50/60 hover:bg-cyan-50 flex items-center gap-3 transition-colors">
+                    <i data-lucide="activity" class="w-4 h-4 text-cyan-600"></i> Dashboard & Finanzas
+                </button>
+                <div class="border-t border-slate-100 my-1"></div>
+                <button onclick="window.openSettingsModal('brand'); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-bold text-indigo-700 bg-indigo-50/50 hover:bg-indigo-50 flex items-center gap-3 transition-colors">
+                    <i data-lucide="settings" class="w-4 h-4 text-indigo-600"></i> Configuración Empresa
+                </button>
+                <div class="border-t border-slate-100 my-1"></div>
+                <button onclick="window.openWipModal('Propuestas Comerciales'); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-500 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors">
+                    <span class="flex items-center gap-3"><i data-lucide="file-text" class="w-4 h-4 text-orange-400"></i> Propuestas</span>
+                    <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">En obra</span>
+                </button>
+                <button onclick="window.openWipModal('Informes Técnicos'); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-500 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors">
+                    <span class="flex items-center gap-3"><i data-lucide="wrench" class="w-4 h-4 text-blue-400"></i> Informes Técnicos</span>
+                    <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">En obra</span>
+                </button>
+                <button onclick="window.openWipModal('Bóveda Documental (Vault)'); window.toggleMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-500 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors">
+                    <span class="flex items-center gap-3"><i data-lucide="key" class="w-4 h-4 text-purple-400"></i> Bóveda / Vault</span>
+                    <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">En obra</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- BASE DE DATOS -->
+        <button onclick="window.openHistory()" class="px-3.5 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 rounded-xl transition-all duration-200 flex items-center gap-2 font-bold border border-cyan-200 shadow-sm text-xs" title="Abrir Base de Datos de Proformas">
+            <i data-lucide="database" class="w-4 h-4 text-cyan-600"></i> <span class="hidden sm:inline">BD Proformas</span>
+        </button>
+
+        <!-- ACCESO DIRECTO AL DASHBOARD TECNOLÓGICO -->
+        <button onclick="window.openProfitModal()" class="px-3.5 py-2 bg-gradient-to-r from-slate-900 via-brand-corp to-slate-900 hover:from-blue-950 hover:to-slate-800 text-cyan-300 rounded-xl transition-all duration-200 flex items-center gap-2 font-display font-bold border border-cyan-500/40 shadow-md shadow-cyan-500/10 text-xs tracking-wider" title="Abrir Dashboard Financiero Multinivel">
+            <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i> <span class="hidden sm:inline">Dashboard</span>
+        </button>
+    </div>
+    
+    <!-- ZONA CENTRAL: Botones Grandes de Acción Principal -->
+    <div class="flex items-center justify-center gap-2 lg:gap-3 flex-wrap order-3 xl:order-2 w-full xl:w-auto">
+        <button onclick="window.clearForm()" class="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition-all flex items-center gap-2 font-extrabold border border-indigo-200 shadow-sm text-xs sm:text-sm">
+            <i data-lucide="file-plus" class="w-4 h-4"></i> <span>Nueva Proforma</span>
+        </button>
+        <button onclick="window.generatePDF(this)" class="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white rounded-xl transition-all flex items-center gap-2 font-extrabold shadow-md hover:shadow-lg text-xs sm:text-sm">
+            <i data-lucide="file-down" class="w-4 h-4"></i> <span>Descargar PDF</span>
+        </button>
+        <button type="button" onclick="window.sendWhatsApp(this)" class="px-5 py-2.5 bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#1eb958] hover:to-[#0f786c] text-white rounded-xl transition-all flex items-center gap-2 font-extrabold shadow-md hover:shadow-lg text-xs sm:text-sm">
+            <i data-lucide="send" class="w-4 h-4"></i> <span>WhatsApp</span>
+        </button>
+        <button id="btnGuardarApp" onclick="window.saveProforma(this)" class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-extrabold shadow-md hover:shadow-lg flex items-center gap-2 transition-all text-xs sm:text-sm">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> <span>Guardar</span>
+        </button>
+    </div>
+
+    <!-- ZONA DERECHA: Configuración, Respaldo y Seguridad -->
+    <div class="flex items-center gap-2 order-2 xl:order-3">
+        <button onclick="window.openSettingsModal('brand')" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 rounded-xl transition-all flex items-center gap-1.5 font-bold border border-indigo-200 shadow-sm text-xs" title="Configurar Empresa, Logos, Contratos y Base de Datos">
+            <i data-lucide="settings" class="w-4 h-4 text-indigo-600"></i> <span class="hidden md:inline">Configurar</span>
+        </button>
+        <button onclick="window.backupDatabase()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl transition-all flex items-center gap-1.5 font-bold border border-amber-200 shadow-sm text-xs" title="Descargar Copia de Seguridad de tu Base de Datos">
+            <i data-lucide="shield-check" class="w-4 h-4 text-amber-600"></i> <span class="hidden lg:inline">Backup BD</span>
+        </button>
+        <button onclick="window.lockAppSession()" class="px-3 py-2 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 rounded-xl transition-all flex items-center gap-1.5 font-bold border border-slate-200 hover:border-rose-200 shadow-sm text-xs" title="Cerrar sesión y pedir contraseña nuevamente">
+            <i data-lucide="lock" class="w-4 h-4"></i> <span class="hidden lg:inline">Bloquear</span>
+        </button>
+    </div>
+</header>

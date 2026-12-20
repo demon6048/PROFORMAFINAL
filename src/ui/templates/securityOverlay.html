@@ -1,0 +1,134 @@
+<!-- PANTALLA DE PRECARGA TECNOLÓGICA Y ACCESO CON CONTRASEÑA (CON LOGO DINÁMICO DE LA EMPRESA) -->
+<div id="securityOverlay" class="fixed inset-0 z-[100] bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-500">
+    <!-- Fondo decorativo cyber -->
+    <div class="absolute inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Fase 1: Precarga -->
+    <div id="preloaderStage" class="relative z-10 flex flex-col items-center text-center max-w-sm w-full">
+        <div id="preloaderLogoBox" class="w-20 h-20 rounded-2xl bg-gradient-to-br from-brand-corp via-brand-tech to-brand-accent flex items-center justify-center text-white shadow-2xl shadow-cyan-500/30 mb-5 animate-pulse overflow-hidden p-2">
+            <i data-lucide="cpu" class="w-10 h-10"></i>
+        </div>
+        <h1 id="preloaderAppName" class="font-display font-black text-2xl tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-300 to-blue-400">PROFORMATECH</h1>
+        <p id="preloaderSubName" class="text-[11px] font-mono text-cyan-400/90 uppercase tracking-[0.25em] mt-1.5 mb-5">PLATAFORMA EMPRESARIAL CLOUD</p>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <div id="preloaderBar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 w-0 transition-all duration-700 ease-out"></div>
+        </div>
+        <span id="preloaderText" class="text-[11px] font-mono text-slate-400 mt-2.5">Conectando con Firebase Cloud...</span>
+    </div>
+
+    <!-- Fase 2: Solicitud de Contraseña -->
+    <div id="loginStage" class="hidden relative z-10 w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-cyan-500/30 rounded-2xl p-7 shadow-2xl shadow-black/70">
+        <div class="flex flex-col items-center text-center mb-6">
+            <div id="loginLogoBox" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-cyan-500/25 mb-3 overflow-hidden p-1.5">
+                <i data-lucide="shield-lock" class="w-8 h-8"></i>
+            </div>
+            <h2 id="loginTitleText" class="font-display font-black text-lg tracking-wider text-white uppercase">Acceso Restringido</h2>
+            <p id="loginSubtitleText" class="text-xs text-slate-400 mt-1">Ingresa la clave maestra para administrar tu plataforma</p>
+        </div>
+
+        <form onsubmit="window.verifyAppPassword(event)" class="space-y-4">
+            <div>
+                <label for="authPasswordInput" class="block text-[11px] font-bold text-cyan-300 uppercase tracking-wider mb-1.5">Contraseña del Sistema</label>
+                <div class="relative">
+                    <input type="password" id="authPasswordInput" autocomplete="current-password" placeholder="Ingresa la contraseña..."
+                           class="w-full bg-slate-950 border border-slate-700 text-white font-mono text-sm rounded-xl pl-4 pr-11 py-3 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20">
+                    <button type="button" onclick="window.togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-cyan-300 p-1 transition-colors" title="Mostrar / Ocultar contraseña">
+                        <i id="authEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <p id="authErrorMsg" class="hidden text-xs font-bold text-rose-400 mt-2 flex items-center gap-1.5">
+                    <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Contraseña incorrecta. Acceso denegado.
+                </p>
+                <p id="defaultPassHint" class="text-[11px] text-cyan-400/80 font-mono mt-2 bg-cyan-950/50 border border-cyan-500/20 rounded-lg px-2.5 py-1.5">
+                    Clave inicial: <strong class="text-white">admin123</strong> (cámbiala en Configuración)
+                </p>
+            </div>
+
+            <!-- Opción Recuérdame (Cookie de Sesión Persistente) -->
+            <div class="flex items-center justify-between pt-0.5">
+                <label for="authRememberCheck" class="flex items-center gap-2.5 text-xs text-slate-300 font-medium cursor-pointer select-none hover:text-white transition-colors">
+                    <input type="checkbox" id="authRememberCheck" checked
+                           class="w-4 h-4 rounded border-slate-600 bg-slate-950 text-cyan-500 focus:ring-cyan-400/30 cursor-pointer">
+                    <span>Mantener sesión iniciada en este navegador</span>
+                </label>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-brand-tech to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-display font-bold text-xs uppercase tracking-widest shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2">
+                <i data-lucide="unlock" class="w-4 h-4"></i> Desbloquear Sistema
+            </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-800 text-center">
+            <span id="loginFooterBadge" class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Base de Datos Autónoma Firebase • Edición Empresarial</span>
+        </div>
+    </div>
+</div>
+
+<!-- Precarga invisible para asegurar que las fuentes tecnológicas estén listas en el Canvas -->
+<div style="font-family: 'Exo 2'; font-weight: 800; position: absolute; left: -9999px; opacity: 0;">TechFontPreload</div>
+<div style="font-family: 'Orbitron'; font-weight: 900; position: absolute; left: -9999px; opacity: 0;">OrbitronPreload</div>
+<div style="font-family: 'JetBrains Mono'; font-weight: 800; position: absolute; left: -9999px; opacity: 0;">MonoPreload</div>
+
+<datalist id="inventoryList"></datalist>
+<datalist id="nameList"></datalist>
+<datalist id="docList"></datalist>
+<datalist id="phoneList"></datalist>
+
+<!-- Notificación Toast Flotante -->
+<div id="toastNotification" class="hidden fixed bottom-5 right-5 z-[120] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-cyan-500/40 flex items-center gap-3 transition-all duration-300">
+    <i data-lucide="info" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+    <span id="toastMessage" class="text-xs font-bold"></span>
+</div>
+
+<!-- Modal de Confirmación Personalizado -->
+<div id="confirmModal" class="hidden fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            </div>
+            <h3 id="confirmModalTitle" class="font-black text-slate-800 text-sm uppercase tracking-wide">Confirmar</h3>
+        </div>
+        <div class="p-5">
+            <p id="confirmModalMessage" class="text-xs text-slate-600 font-medium leading-relaxed"></p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="window.closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors">Cancelar</button>
+                <button type="button" id="confirmModalOkBtn" class="px-4 py-2 rounded-xl bg-brand-tech hover:bg-blue-600 text-white font-bold text-xs shadow-md transition-colors">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Se está trabajando en esta página -->
+<div id="wipModal" class="hidden fixed inset-0 z-[115] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 bg-gradient-to-r from-slate-900 via-brand-corp to-blue-900 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                    <i data-lucide="hammer" class="w-4 h-4"></i>
+                </div>
+                <h3 id="wipModalTitle" class="font-display font-bold text-xs uppercase tracking-wider">Módulo en Desarrollo</h3>
+            </div>
+            <button onclick="window.closeWipModal()" class="text-slate-300 hover:text-white p-1 rounded-lg">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div class="p-6 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand-tech shadow-inner">
+                <i data-lucide="construction" class="w-8 h-8"></i>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-900 text-base">Se está trabajando en esta página</h4>
+                <p id="wipModalDesc" class="text-xs text-slate-500 font-medium mt-1.5 leading-relaxed">
+                    Este módulo se encuentra actualmente en construcción y estará disponible próximamente integrado con tu base de datos empresarial.
+                </p>
+            </div>
+            <button onclick="window.closeWipModal()" class="w-full py-2.5 rounded-xl bg-brand-corp hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md">
+                Entendido
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,521 @@
+<!-- MODAL EXHAUSTIVO DE CONFIGURACIÓN DE EMPRESA (WHITE-LABEL + FIREBASE) -->
+<div id="settingsModal" class="hidden fixed inset-0 bg-brand-dark/75 backdrop-blur-sm z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col max-h-[93vh] overflow-hidden border border-slate-200">
+        <!-- Cabecera Modal Configuración -->
+        <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-gradient-to-r from-slate-900 via-brand-corp to-slate-900 text-white shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/10 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h2 class="text-base sm:text-lg font-display font-black uppercase tracking-wider">Configuración Empresarial</h2>
+                    <p class="text-[11px] text-cyan-200/80 font-medium">Personaliza marca, logos, bancos, contratos, seguridad y Firebase (se guarda automáticamente en la nube)</p>
+                </div>
+            </div>
+            <button onclick="window.closeSettingsModal()" class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- Navegación de Pestañas -->
+        <div class="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex gap-2 overflow-x-auto hide-scrollbar shrink-0">
+            <button id="tabBtn_brand" onclick="window.switchSettingsTab('brand')" class="cfg-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-transparent flex items-center gap-2 whitespace-nowrap transition-all">
+                <i data-lucide="building-2" class="w-4 h-4"></i> 1. Identidad & Marca
+            </button>
+            <button id="tabBtn_assets" onclick="window.switchSettingsTab('assets')" class="cfg-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-transparent flex items-center gap-2 whitespace-nowrap transition-all">
+                <i data-lucide="image" class="w-4 h-4"></i> 2. Logos, Fondo & Firma
+            </button>
+            <button id="tabBtn_finance" onclick="window.switchSettingsTab('finance')" class="cfg-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-transparent flex items-center gap-2 whitespace-nowrap transition-all">
+                <i data-lucide="landmark" class="w-4 h-4"></i> 3. Bancos & Condiciones
+            </button>
+            <button id="tabBtn_contract" onclick="window.switchSettingsTab('contract')" class="cfg-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-transparent flex items-center gap-2 whitespace-nowrap transition-all">
+                <i data-lucide="file-signature" class="w-4 h-4"></i> 4. Legal & Contratos
+            </button>
+            <button id="tabBtn_firebase" onclick="window.switchSettingsTab('firebase')" class="cfg-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-transparent flex items-center gap-2 whitespace-nowrap transition-all">
+                <i data-lucide="flame" class="w-4 h-4"></i> 5. Seguridad & Firebase
+            </button>
+        </div>
+
+        <!-- Contenido de Pestañas -->
+        <div class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/70 space-y-6">
+
+            <!-- PESTAÑA 1: IDENTIDAD & MARCA -->
+            <div id="tabPanel_brand" class="cfg-tab-panel space-y-5">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-brand-tech"></i> Datos Oficiales de la Empresa
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre del Sistema / Marca Corta</label>
+                            <input type="text" id="set_appName" placeholder="Ej. TECHSOLUTIONS" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Subtítulo en Pantalla de Carga</label>
+                            <input type="text" id="set_appSubtitle" placeholder="Ej. SISTEMA DE COTIZACIONES CLOUD" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Razón Social Completa</label>
+                            <input type="text" id="set_companyName" placeholder="Ej. SOLUCIONES TECNOLÓGICAS S.A.C." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">RUC / Identificación Tributaria</label>
+                            <input type="text" id="set_companyRuc" placeholder="Ej. 20123456789" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Dirección Fiscal / Oficina</label>
+                            <input type="text" id="set_companyAddress" placeholder="Ej. AV. PRINCIPAL 123 OF. 402" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Teléfono / Celular Corporativo</label>
+                            <input type="text" id="set_companyPhone" placeholder="Ej. 999 888 777" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Correo Electrónico Corporativo</label>
+                            <input type="email" id="set_companyEmail" placeholder="Ej. ventas@tuempresa.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mensaje de Agradecimiento (Pie de Proforma)</label>
+                            <input type="text" id="set_footerThankYou" placeholder="Ej. ¡Gracias por su compra y preferencia tecnológica!" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="palette" class="w-4 h-4 text-brand-accent"></i> Numeración, Moneda y Paleta de Marca
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Prefijo de Proforma</label>
+                            <input type="text" id="set_profPrefix" placeholder="PF-" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Símbolo Moneda</label>
+                            <input type="text" id="set_currencySymbol" placeholder="S/" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre Moneda (Contratos)</label>
+                            <input type="text" id="set_currencyName" placeholder="Soles" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Código País WhatsApp</label>
+                            <input type="text" id="set_waCountryCode" placeholder="51" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                        <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <input type="color" id="set_primaryColor" value="#1e3a8a" class="w-10 h-10 rounded-lg cursor-pointer border-0 bg-transparent">
+                            <div>
+                                <span class="block text-xs font-bold text-slate-800">Color Primario</span>
+                                <span class="text-[10px] text-slate-500">Cabeceras y tablas PDF</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <input type="color" id="set_accentColor" value="#0284c7" class="w-10 h-10 rounded-lg cursor-pointer border-0 bg-transparent">
+                            <div>
+                                <span class="block text-xs font-bold text-slate-800">Color Acento</span>
+                                <span class="text-[10px] text-slate-500">Degradados y destacados</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <input type="color" id="set_darkColor" value="#090d16" class="w-10 h-10 rounded-lg cursor-pointer border-0 bg-transparent">
+                            <div>
+                                <span class="block text-xs font-bold text-slate-800">Color Oscuro Base</span>
+                                <span class="text-[10px] text-slate-500">Contraste tecnológico</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: LOGOS, FONDO Y FIRMA DIGITAL -->
+            <div id="tabPanel_assets" class="cfg-tab-panel hidden space-y-5">
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="info" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+                    <p class="text-xs text-blue-900 leading-relaxed">
+                        <strong>Sincronización global + Soporte Imgur:</strong> Pega el enlace directo de <strong>Imgur</strong> (<code class="bg-blue-100 px-1 rounded">https://i.imgur.com/XXXXX.png</code>) y se aplicará automáticamente en la <strong>precarga/login</strong>, la <strong>esquina superior izquierda</strong>, <strong>todas las proformas A4</strong> y los <strong>contratos A4</strong>. Si pegas un enlace corto de Imgur (<code class="bg-blue-100 px-1 rounded">imgur.com/ID</code>), el sistema lo convierte automáticamente.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- LOGO PRINCIPAL -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-1">
+                                <i data-lucide="badge-check" class="w-4 h-4 text-blue-600"></i> Logo de la Empresa
+                            </h4>
+                            <p class="text-[11px] text-slate-500 mb-3">Recomendado: PNG transparente en Imgur.</p>
+                            <div id="preview_set_logo" class="h-32 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden p-3">
+                                <span class="text-xs text-slate-400 font-semibold">Sin logo personalizado</span>
+                            </div>
+                        </div>
+                        <div class="space-y-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold text-blue-700 uppercase mb-1">Enlace Directo Imgur (Recomendado)</label>
+                                <input type="text" id="set_logoUrl" placeholder="https://i.imgur.com/tuLogo.png" class="w-full bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-2 text-xs font-mono" oninput="window.handleConfigAssetUrl('logoData', this.value)">
+                            </div>
+                            <label class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> O subir desde PC
+                                <input type="file" accept="image/*" class="hidden" onchange="window.handleConfigAssetUpload(event, 'logoData')">
+                            </label>
+                            <button type="button" onclick="window.clearConfigAsset('logoData')" class="w-full py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors">
+                                Quitar Logo
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- FONDO MEMBRETE A4 -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-1">
+                                <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i> Fondo Membrete A4
+                            </h4>
+                            <p class="text-[11px] text-slate-500 mb-3">Opcional. Vacío = Fondo Tech automático.</p>
+                            <div id="preview_set_bg" class="h-32 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden p-2">
+                                <span class="text-xs text-slate-400 font-semibold">Fondo Tech Automático</span>
+                            </div>
+                        </div>
+                        <div class="space-y-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold text-emerald-700 uppercase mb-1">Enlace Directo Imgur (Recomendado)</label>
+                                <input type="text" id="set_bgUrl" placeholder="https://i.imgur.com/tuFondoA4.png" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-2.5 py-2 text-xs font-mono" oninput="window.handleConfigAssetUrl('bgData', this.value)">
+                            </div>
+                            <label class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> O subir desde PC
+                                <input type="file" accept="image/*" class="hidden" onchange="window.handleConfigAssetUpload(event, 'bgData')">
+                            </label>
+                            <button type="button" onclick="window.clearConfigAsset('bgData')" class="w-full py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors">
+                                Usar Fondo Tech Automático
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- FIRMA / SELLO REPRESENTANTE -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 mb-1">
+                                <i data-lucide="pen-tool" class="w-4 h-4 text-purple-600"></i> Firma / Sello Contrato
+                            </h4>
+                            <p class="text-[11px] text-slate-500 mb-3">PNG transparente sobre la línea del proveedor.</p>
+                            <div id="preview_set_sig" class="h-32 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden p-3">
+                                <span class="text-xs text-slate-400 font-semibold">Sin firma digital cargada</span>
+                            </div>
+                        </div>
+                        <div class="space-y-2.5">
+                            <div>
+                                <label class="block text-[10px] font-bold text-purple-700 uppercase mb-1">Enlace Directo Imgur (Recomendado)</label>
+                                <input type="text" id="set_sigUrl" placeholder="https://i.imgur.com/tuFirma.png" class="w-full bg-purple-50/40 border border-purple-200 rounded-lg px-2.5 py-2 text-xs font-mono" oninput="window.handleConfigAssetUrl('sigData', this.value)">
+                            </div>
+                            <label class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> O subir desde PC
+                                <input type="file" accept="image/*" class="hidden" onchange="window.handleConfigAssetUpload(event, 'sigData')">
+                            </label>
+                            <button type="button" onclick="window.clearConfigAsset('sigData')" class="w-full py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors">
+                                Quitar Firma Digital
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 3: BANCOS, BILLETERA & CONDICIONES POR DEFECTO -->
+            <div id="tabPanel_finance" class="cfg-tab-panel hidden space-y-5">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="credit-card" class="w-4 h-4 text-emerald-600"></i> Cuentas Bancarias y Billetera Digital
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Titular de Cuentas Bancarias</label>
+                            <input type="text" id="set_bankHolder" placeholder="Ej. NOMBRE DEL TITULAR O RAZÓN SOCIAL" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cuenta Bancaria Principal (Banco + N° + CCI)</label>
+                            <input type="text" id="set_bankLine1" placeholder="Ej. BCP SOLES: 191-00000000-0-00 | CCI: 00219100000000000000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cuenta Bancaria Secundaria (Opcional)</label>
+                            <input type="text" id="set_bankLine2" placeholder="Ej. INTERBANK: 000-0000000000 | BBVA: ..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre Billetera Digital (Badge)</label>
+                            <input type="text" id="set_walletLabel" placeholder="Ej. YAPE / PLIN / ZELLE" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Número por Defecto de Billetera</label>
+                            <input type="text" id="set_walletDefaultNumber" placeholder="Ej. 999 000 000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="percent" class="w-4 h-4 text-blue-600"></i> Impuestos y Condiciones Comerciales por Defecto
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre del Impuesto</label>
+                            <input type="text" id="set_taxName" placeholder="Ej. I.G.V. / I.V.A." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tasa de Impuesto (%)</label>
+                            <input type="number" id="set_taxRate" min="0" max="50" step="0.5" placeholder="18" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Etiqueta cuando es 0%</label>
+                            <input type="text" id="set_taxExemptLabel" placeholder="EXONERADO (0%)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Garantía por Defecto</label>
+                            <input type="text" id="set_defaultGarantia" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tiempo de Entrega por Defecto</label>
+                            <input type="text" id="set_defaultEntrega" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Validez de Proforma por Defecto</label>
+                            <input type="text" id="set_defaultValidez" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 4: REPRESENTANTE LEGAL & CONTRATOS -->
+            <div id="tabPanel_contract" class="cfg-tab-panel hidden space-y-5">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="scale" class="w-4 h-4 text-rose-500"></i> Representante Legal y Jurisdicción del Contrato
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre del Representante Legal</label>
+                            <input type="text" id="set_repName" placeholder="Ej. CARLOS MENDOZA RUIZ" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">DNI / Documento del Representante</label>
+                            <input type="text" id="set_repDoc" placeholder="Ej. 45678912" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cargo del Representante</label>
+                            <input type="text" id="set_repRole" placeholder="Ej. Gerente General" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ciudad / Jurisdicción Legal</label>
+                            <input type="text" id="set_legalCity" placeholder="Ej. Huánuco" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Título Principal del Contrato</label>
+                            <input type="text" id="set_contractTitle" placeholder="CONTRATO DE COMPRAVENTA Y SERVICIOS" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">% Adelanto Sugerido por Defecto</label>
+                            <input type="number" id="set_defaultAdvancePct" min="0" max="100" value="50" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cláusula Adicional / Condiciones Especiales del Contrato (Cláusula Cuarta)</label>
+                            <textarea id="set_contractExtraClause" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium leading-relaxed"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 5: SEGURIDAD & CONEXIÓN FIREBASE -->
+            <div id="tabPanel_firebase" class="cfg-tab-panel hidden space-y-5">
+                <!-- Control de Acceso -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Seguridad de Acceso al Sistema
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nueva Contraseña Maestra</label>
+                            <input type="password" id="set_newPassword" placeholder="Dejar vacío para mantener la actual" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono">
+                            <p class="text-[10px] text-slate-500 mt-1">Se guarda encriptada en la colección de configuración de Firebase.</p>
+                        </div>
+                        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                            <label class="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                                <input type="checkbox" id="set_requirePassword" checked class="w-4 h-4 rounded text-brand-tech">
+                                <span>Solicitar contraseña al iniciar el sistema</span>
+                            </label>
+                            <p class="text-[10px] text-slate-500 mt-1 pl-6">Desactívalo si deseas entregar una demo abierta a un prospecto.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conexión Firebase Firestore -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-black text-brand-corp uppercase tracking-widest flex items-center gap-2">
+                            <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i> Base de Datos Firebase Firestore
+                        </h3>
+                        <span id="fbStatusBadge" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            Conectando...
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-900 text-slate-200 p-4 rounded-xl font-mono text-[11px]">
+                        <div>
+                            <span class="text-slate-400 block text-[10px] uppercase">Proyecto Firebase</span>
+                            <strong id="fbInfoProjectId" class="text-amber-300 break-all">securitytec-2ba7f</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px] uppercase">ID de Espacio (App ID)</span>
+                            <strong id="fbInfoAppId" class="text-cyan-300 break-all">--</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[10px] uppercase">ID de Sesión / Usuario Auth</span>
+                            <strong id="fbInfoUserId" class="text-emerald-300 break-all">--</strong>
+                        </div>
+                    </div>
+
+                    <!-- Diagnóstico de Firebase -->
+                    <div id="fbDiagnosticBox" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-2.5">
+                        <div class="flex items-start gap-2.5">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                            <div class="text-xs leading-relaxed">
+                                <strong class="block font-black uppercase text-amber-800">Diagnóstico de Conexión Firebase</strong>
+                                <span id="fbDiagnosticText" class="block mt-0.5 font-medium"></span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="window.retryFirebaseConnection()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reintentar Conexión
+                            </button>
+                            <button type="button" onclick="window.copyRecommendedRules()" class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-[11px] font-bold flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Reglas Firestore Recomendadas
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Credenciales Firebase para Despliegue Independiente del Cliente -->
+                    <div class="border-t border-slate-100 pt-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h4 class="text-xs font-extrabold text-slate-800">Conectar Proyecto Firebase Propio (Para entregar a otro cliente)</h4>
+                                <p class="text-[11px] text-slate-500">Para dejarlo fijo en cualquier PC, actualiza el archivo <code class="bg-slate-100 px-1 rounded">src/cliente.config.js</code> antes de compilar.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">apiKey</label>
+                                <input type="text" id="fb_apiKey" placeholder="AIzaSy..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">authDomain</label>
+                                <input type="text" id="fb_authDomain" placeholder="tu-proyecto.firebaseapp.com" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">projectId</label>
+                                <input type="text" id="fb_projectId" placeholder="tu-proyecto-id" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">storageBucket</label>
+                                <input type="text" id="fb_storageBucket" placeholder="tu-proyecto.firebasestorage.app" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">messagingSenderId</label>
+                                <input type="text" id="fb_messagingSenderId" placeholder="000000000000" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">appId</label>
+                                <input type="text" id="fb_appId" placeholder="1:000:web:abc123" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2.5 pt-1">
+                            <button type="button" onclick="window.connectCustomFirebase()" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-colors">
+                                <i data-lucide="plug-zap" class="w-4 h-4"></i> Probar y Conectar Firebase Propio
+                            </button>
+                            <button type="button" onclick="window.copyEmbeddedFirebaseSnippet()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-colors">
+                                <i data-lucide="copy" class="w-4 h-4 text-cyan-400"></i> Copiar Bloque para cliente.config.js
+                            </button>
+                            <button type="button" onclick="window.exportBackupAndRestoreUI()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-2 border border-slate-200 transition-colors">
+                                <i data-lucide="upload" class="w-4 h-4"></i> Importar Backup JSON a Firebase
+                            </button>
+                            <input type="file" id="importBackupInput" accept="application/json" class="hidden" onchange="window.handleImportBackupFile(event)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pie del Modal de Configuración -->
+        <div class="px-6 py-4 bg-white border-t border-slate-200 flex flex-wrap justify-between items-center gap-3 shrink-0">
+            <button type="button" onclick="window.resetCompanyConfigDefaults()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 font-bold text-xs border border-slate-200 transition-colors">
+                Restablecer Valores de Fábrica
+            </button>
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="window.closeSettingsModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors">
+                    Cancelar
+                </button>
+                <button type="button" id="btnSaveSettings" onclick="window.saveCompanySettings(this)" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-brand-tech to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-extrabold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 transition-all">
+                    <i data-lucide="save" class="w-4 h-4"></i> Guardar Configuración en Firebase
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CONTRATOS -->
+<div id="contractModal" class="hidden fixed inset-0 bg-brand-dark/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-6xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border border-slate-200">
+        <div class="px-6 py-4 border-b border-rose-100 flex justify-between items-center bg-rose-50">
+            <div>
+                <h2 class="text-xl font-black text-brand-dark flex items-center gap-2 uppercase tracking-wide">
+                    <div class="p-1.5 bg-white rounded shadow-sm text-rose-500"><i data-lucide="file-signature" class="w-5 h-5"></i></div> Generador de Contratos Empresariales
+                </h2>
+                <p class="text-xs text-slate-500 font-medium mt-0.5">Formato Ejecutivo A4 con Logo de Empresa • Resumen Financiero • Cláusulas Numeradas • Doble Firma Legal</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="window.openSettingsModal('contract')" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="settings" class="w-3.5 h-3.5 text-rose-500"></i> Editar Cláusulas / Firma
+                </button>
+                <button onclick="window.closeContractModal()" class="p-2 text-slate-400 hover:text-red-500 rounded-lg">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+            <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-slate-200">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-100 text-slate-500 text-[10px] uppercase font-black tracking-wider border-b border-slate-200">
+                        <tr>
+                            <th class="py-3 px-4">Fecha</th>
+                            <th class="py-3 px-4">N° Proforma</th>
+                            <th class="py-3 px-4">Cliente</th>
+                            <th class="py-3 px-4 text-right">Venta Total</th>
+                            <th class="py-3 px-4 text-center">% Adelanto</th>
+                            <th class="py-3 px-4 text-right">Adelanto a Pagar</th>
+                            <th class="py-3 px-4 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contractTableBody" class="text-sm divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+
+            <!-- Vista Previa en Vivo del Contrato -->
+            <div id="contractPreviewBox" class="hidden bg-slate-800 rounded-2xl p-6 flex flex-col items-center border border-slate-700 shadow-inner">
+                <div class="w-full max-w-[794px] flex items-center justify-between mb-3 text-white">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                        <i data-lucide="eye" class="w-4 h-4"></i> Vista Previa Exacta del Contrato A4
+                    </span>
+                    <button onclick="document.getElementById('contractPreviewBox').classList.add('hidden')" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1 rounded-lg font-bold">
+                        Ocultar Vista Previa
+                    </button>
+                </div>
+                <div class="w-full flex justify-center overflow-x-auto">
+                    <canvas id="contractLiveCanvas" class="bg-white rounded shadow-2xl" style="width: 100%; max-width: 720px; height: auto;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CATÁLOGO -->
+<div id="catalogModal" class="hidden fixed inset-0 bg-brand-dark/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
+        <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+            <h2 class="text-xl font-black text-brand-dark flex items-center gap-2 uppercase"><i data-lucide="layers" class="w-5 h-5 text-brand-light"></i> Catálogo de Productos</h2>
+            <button onclick="window.closeCatalogModal()" class="p-2 text-slate-400 hover:text-red-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="p-5 bg-white border-b border-slate-

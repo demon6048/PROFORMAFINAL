@@ -1,0 +1,216 @@
+<!-- PANEL IZQUIERDO DE CONTROLES -->
+<section class="w-full lg:w-[50%] xl:w-[54%] h-[50vh] lg:h-full overflow-y-auto hide-scrollbar p-4 lg:p-6 border-b lg:border-b-0 lg:border-r border-gray-200 z-10 bg-white">
+    <div class="max-w-4xl mx-auto space-y-5 pb-20">
+
+        <!-- PANEL DE MÁRGENES Y ESTILO VISUAL -->
+        <div class="bg-gradient-to-br from-slate-900 via-brand-corp to-slate-900 p-4 rounded-2xl shadow-md text-white relative overflow-hidden">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-white/15 pb-2.5">
+                <h2 class="text-xs font-black text-cyan-300 uppercase tracking-widest flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4"></i> Ajustes de Página A4 & Transparencia Tech
+                </h2>
+                <div class="flex items-center gap-3">
+                    <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200 cursor-pointer select-none">
+                        <input type="checkbox" id="cfg_showGuides" onchange="window.updatePreview()" class="rounded text-cyan-400 focus:ring-0 cursor-pointer">
+                        Ver guías de margen
+                    </label>
+                    <button onclick="window.resetLayoutDefaults()" class="text-[10px] bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded-md font-bold transition-colors">
+                        Restaurar
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-bold text-cyan-200 uppercase mb-1">Arriba (mm)</label>
+                    <input type="number" id="cfg_mTop" value="14" min="5" max="50" class="w-full bg-white/10 border border-white/20 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-rose-300 uppercase mb-1">Abajo (mm)</label>
+                    <input type="number" id="cfg_mBottom" value="16" min="5" max="50" class="w-full bg-white/10 border border-rose-400/40 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-cyan-200 uppercase mb-1">Izq. (mm)</label>
+                    <input type="number" id="cfg_mLeft" value="14" min="5" max="40" class="w-full bg-white/10 border border-white/20 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-cyan-200 uppercase mb-1">Der. (mm)</label>
+                    <input type="number" id="cfg_mRight" value="14" min="5" max="40" class="w-full bg-white/10 border border-white/20 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-emerald-300 uppercase mb-1">Fondo (%)</label>
+                    <input type="number" id="cfg_bgOpacity" value="100" min="10" max="100" step="5" class="w-full bg-white/10 border border-emerald-400/40 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-purple-300 uppercase mb-1">Cristal (%)</label>
+                    <input type="number" id="cfg_glassOpacity" value="72" min="25" max="98" step="5" class="w-full bg-white/10 border border-purple-400/40 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold text-xs" oninput="window.updatePreview()" title="Nivel de transparencia de las filas y paneles">
+                </div>
+            </div>
+        </div>
+
+        <!-- Cabecera Proforma -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-wrap gap-4 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1 h-full bg-brand-tech"></div>
+            <div class="flex-1 min-w-[120px]">
+                <label class="block text-[11px] font-bold text-slate-500 mb-1.5 uppercase">N° Proforma</label>
+                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    <span id="ui_profPrefix" class="text-slate-400 mr-1 font-mono font-bold">PF-</span>
+                    <input type="text" id="f_profNumber" class="w-full bg-transparent font-mono font-black text-brand-corp focus:outline-none" oninput="window.updatePreview()">
+                </div>
+            </div>
+            <div class="flex-1 min-w-[120px]">
+                <label class="block text-[11px] font-bold text-slate-500 mb-1.5 uppercase">Fecha</label>
+                <input type="date" id="f_date" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm font-medium" onchange="window.updatePreview()">
+            </div>
+            <div class="flex-1 min-w-[150px]">
+                <label class="block text-[11px] font-bold text-brand-tech mb-1.5 uppercase">Estado Actual</label>
+                <select id="f_status" class="w-full bg-blue-50/50 border border-blue-200 rounded-lg px-3 py-2 text-sm text-brand-corp font-bold focus:ring-2">
+                    <option value="Solo Proforma">📝 Solo Proforma</option>
+                    <option value="Aprobado">👍 Aprobado</option>
+                    <option value="Terminado">✅ Terminado</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Cliente -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+            <h2 class="text-xs font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <div class="p-1.5 bg-slate-100 rounded-md text-brand-tech"><i data-lucide="user" class="w-4 h-4"></i></div> Datos del Cliente
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="md:col-span-2 lg:col-span-3">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Nombre / Razón Social</label>
+                    <input type="text" id="f_clientName" list="nameList" placeholder="Ej. JUAN PÉREZ" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-medium" oninput="window.updatePreview(); window.handleClientAutoFill('name')">
+                </div>
+                <div class="lg:col-span-1">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">DNI / RUC</label>
+                    <div class="relative">
+                        <input type="text" id="f_clientDoc" list="docList" placeholder="Ej. 12345678" class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-10 py-2.5 font-medium" oninput="window.updatePreview(); window.handleClientAutoFill('doc')" onkeydown="if(event.key === 'Enter') window.searchDocument()">
+                        <button id="btnSearchDoc" onclick="window.searchDocument()" class="absolute right-1 top-1 bottom-1 px-2.5 bg-brand-tech text-white rounded-md hover:bg-blue-600 transition-colors flex items-center justify-center" title="Buscar DNI/RUC">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="lg:col-span-1">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Teléfono / Celular</label>
+                    <input type="text" id="f_clientPhone" list="phoneList" placeholder="Ej. 987 654 321" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-medium" oninput="window.updatePreview(); window.handleClientAutoFill('phone')">
+                </div>
+                <div class="lg:col-span-1">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Dirección (Opcional)</label>
+                    <input type="text" id="f_clientAddress" placeholder="Dirección del cliente" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-medium" oninput="window.updatePreview()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Componentes y Productos -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <div class="p-1.5 bg-slate-100 rounded-md text-brand-accent"><i data-lucide="cpu" class="w-4 h-4"></i></div> Componentes y Servicios
+                </h2>
+                <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    <button id="btnModeDetalle" onclick="window.setMode('detalle')" class="px-3 py-1.5 text-xs font-bold rounded-md shadow-sm bg-white text-brand-tech">Detallado</button>
+                    <button id="btnModeFinal" onclick="window.setMode('final')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-800">Precio Final</button>
+                </div>
+            </div>
+
+            <div id="generalDescContainer" class="hidden mb-5 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl">
+                <label class="block text-xs font-bold text-brand-corp mb-1.5">Descripción General del Equipo / Proyecto</label>
+                <textarea id="f_generalDesc" rows="3" class="w-full border border-blue-200 rounded-lg px-3 py-2.5 bg-white font-medium shadow-sm resize-y" oninput="window.updatePreview()">EQUIPO Y/O SERVICIO TECNOLÓGICO INTEGRAL</textarea>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full mb-4 min-w-[660px]">
+                    <thead>
+                        <tr class="text-left text-[10px] text-slate-400 border-b border-slate-200 uppercase font-black tracking-wider">
+                            <th class="pb-3 w-7 text-center"></th>
+                            <th class="pb-3 w-16 min-w-[64px] text-center">Cant</th>
+                            <th class="pb-3 min-w-[230px]">Descripción (Autocompletable)</th>
+                            <th class="pb-3 w-32 min-w-[118px] text-orange-500 text-right pr-3">Costo U. (<span class="ui-currency-sym">S/</span>)</th>
+                            <th class="pb-3 w-32 min-w-[118px] text-emerald-500 text-right pr-3">P. Venta (<span class="ui-currency-sym">S/</span>)</th>
+                            <th class="pb-3 w-9 text-center"><i data-lucide="trash-2" class="w-3 h-3 inline"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody" class="divide-y divide-slate-50"></tbody>
+                </table>
+            </div>
+            
+            <button onclick="window.addItemRow()" class="text-xs font-bold text-brand-tech flex items-center gap-1.5 hover:text-brand-corp bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-lg">
+                <i data-lucide="plus" class="w-4 h-4"></i> Agregar Fila
+            </button>
+        </div>
+
+        <!-- Precios Combo + Impuesto Configurable -->
+        <div class="bg-gradient-to-br from-slate-800 to-brand-corp p-6 rounded-2xl shadow-md text-white relative overflow-hidden">
+            <h2 class="text-xs font-black text-blue-200 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4"></i> Impuestos & Precios de Paquete
+            </h2>
+            
+            <!-- Interruptor Impuesto -->
+            <div class="flex items-center justify-between mb-4 bg-white/10 p-3 rounded-xl border border-white/20">
+                <label class="text-xs font-bold text-white flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" id="cfg_igv" class="rounded text-brand-tech focus:ring-0 w-4 h-4 cursor-pointer" onchange="window.updatePreview()">
+                    <span id="ui_taxCheckboxLabel">Activar cobro de I.G.V. (18%)</span>
+                </label>
+                <span id="igvStatusPill" class="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    Exonerado (0%)
+                </span>
+            </div>
+
+            <div class="flex gap-4">
+                <div class="relative flex-1">
+                    <label class="block text-[10px] font-bold text-orange-300 mb-1.5 uppercase tracking-wider">Costo Total Manual</label>
+                    <span class="ui-currency-sym absolute left-3 top-[30px] text-orange-200/50 font-bold">S/</span>
+                    <input type="number" min="0" step="0.01" id="f_manualCost" class="w-full bg-white/10 border border-white/20 rounded-xl pl-9 pr-3 py-2.5 text-sm font-bold text-white focus:border-orange-400" oninput="window.updatePreview()">
+                </div>
+                <div class="relative flex-1">
+                    <label class="block text-[10px] font-bold text-emerald-300 mb-1.5 uppercase tracking-wider">Precio Final Manual</label>
+                    <span class="ui-currency-sym absolute left-3 top-[30px] text-emerald-200/50 font-bold">S/</span>
+                    <input type="number" min="0" step="0.01" id="f_manualTotal" class="w-full bg-white/10 border border-white/20 rounded-xl pl-9 pr-3 py-2.5 text-sm font-bold text-white focus:border-emerald-400" oninput="window.updatePreview()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Condiciones -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+            <h2 class="text-xs font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <div class="p-1.5 bg-slate-100 rounded-md text-brand-light"><i data-lucide="clipboard-list" class="w-4 h-4"></i></div> Condiciones & Pagos
+            </h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Garantía</label>
+                    <input type="text" id="f_obsGarantia" value="12 MESES CONTRA DEFECTOS DE FÁBRICA" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Tiempo de Entrega</label>
+                    <input type="text" id="f_obsEntrega" value="24 A 48 HORAS TRAS CONFIRMACIÓN" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Validez de Proforma</label>
+                    <input type="text" id="f_obsValidez" value="3 DÍAS ÚTILES" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium" oninput="window.updatePreview()">
+                </div>
+                <div>
+                    <label id="ui_walletFieldLabel" class="block text-xs font-medium text-slate-500 mb-1.5">Número Yape / Billetera</label>
+                    <input type="text" id="f_yape" value="999 000 000" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-bold text-slate-800" oninput="window.updatePreview()">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Otras Notas</label>
+                    <input type="text" id="f_obsNotas" placeholder="Opcional..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium" oninput="window.updatePreview()">
+                </div>
+                <input type="hidden" id="f_yape_qr_url" value="">
+            </div>
+        </div>
+
+        <!-- Imágenes -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+            <h2 class="text-xs font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <div class="p-1.5 bg-slate-100 rounded-md text-emerald-500"><i data-lucide="image" class="w-4 h-4"></i></div> Evidencias / Imágenes Anexas
+            </h2>
+            <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 flex flex-col items-center justify-center text-slate-500 hover:bg-slate-50 cursor-pointer relative">
+                <i data-lucide="upload-cloud" class="w-8 h-8 mb-2"></i>
+                <p class="text-xs font-bold text-center">Haz clic para subir o presiona <kbd class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-700 mx-1">Ctrl+V</kbd> para pegar</p>
+                <input type="file" id="image-upload-input" accept="image/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+            </div>
+            <div id="image-thumbnails" class="grid grid-cols-4 gap-3 mt-4 hidden"></div>
+        </div>
+    </div>
+</section>
