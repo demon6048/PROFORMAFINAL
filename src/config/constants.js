@@ -34,6 +34,7 @@ export const DEFAULT_COMPANY_CONFIG = {
   logoData: '',
   bgData: '',
   sigData: '',
+  faviconData: '',
   bankHolder: 'TU EMPRESA S.A.C.',
   bankLine1: 'BCP SOLES: 000-00000000-0-00   |   CCI: 00200000000000000000',
   bankLine2: '',

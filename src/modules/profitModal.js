@@ -706,7 +706,12 @@ const renderLevel3Details = (records) => {
   if (!tbody) return;
 
   if (records.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-slate-500 font-semibold">No hay operaciones que coincidan con los filtros seleccionados.</td></tr>`;
+    /* DASH_SMART_EMPTY_BANNER */
+    const totalInDb = state.proformasList.length;
+    const extraHint = totalInDb > 0
+      ? `<div class="mt-2 flex items-center justify-center gap-2 flex-wrap"><span class="text-xs text-slate-400">Tienes ${totalInDb} proforma(s) en Firebase fuera de este filtro.</span><button onclick="document.getElementById('dashStatusFilter').value='All'; window.applyDashCustomFilters('status'); window.setDashPreset('all');" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/40 text-xs font-bold">Ver Todas</button></div>`
+      : '<p class="text-xs text-slate-500 mt-1">Verifica la conexión en BD Proformas si esperabas ver registros.</p>';
+    tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-slate-400 font-semibold">No hay operaciones que coincidan con los filtros seleccionados.${extraHint}</td></tr>`;
     return;
   }
 
@@ -737,7 +742,11 @@ const renderLevel3Details = (records) => {
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${r.category.badgeClass}">${r.category.label}</span>
           </td>
           <td class="py-3 px-4 text-center whitespace-nowrap">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusClass}">${p.status || 'Solo Proforma'}</span>
+            <select onchange="window.changeProformaStatus('${p.id}', this.value)" class="text-[10px] font-bold px-2 py-1 rounded-full border bg-slate-950 cursor-pointer focus:outline-none ${statusClass}">
+              <option value="Solo Proforma" ${(p.status || 'Solo Proforma') === 'Solo Proforma' ? 'selected' : ''}>Solo Proforma</option>
+              <option value="Aprobado" ${p.status === 'Aprobado' ? 'selected' : ''}>Aprobado</option>
+              <option value="Terminado" ${p.status === 'Terminado' ? 'selected' : ''}>Terminado</option>
+            </select>
           </td>
           <td class="py-3 px-4 text-right font-mono text-orange-300 whitespace-nowrap">${sym} ${r.cost.toFixed(2)}</td>
           <td class="py-3 px-4 text-right font-mono font-bold text-white whitespace-nowrap">${sym} ${r.total.toFixed(2)}</td>

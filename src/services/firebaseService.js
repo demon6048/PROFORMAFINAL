@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   collection,
   onSnapshot
@@ -16,6 +17,25 @@ import { EMBEDDED_FIREBASE_CONFIG } from '../config/firebaseConfig.js';
 import { DEFAULT_COMPANY_CONFIG, withTimeout } from '../config/constants.js';
 import { state, callbacks } from '../config/state.js';
 
+let initPromiseInFlight = null;
+
+// Limpia valores undefined o NaN que hacen fallar setDoc() en Firestore
+export const sanitizeForFirestore = (value) => {
+  if (value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (Array.isArray(value)) return value.map((item) => sanitizeForFirestore(item));
+  if (value && typeof value === 'object') {
+    const clean = {};
+    Object.entries(value).forEach(([k, v]) => {
+      if (v !== undefined) {
+        clean[k] = sanitizeForFirestore(v);
+      }
+    });
+    return clean;
+  }
+  return value;
+};
+
 export const getFirestorePathCollection = (collectionName) =>
   collection(state.fbDb, 'artifacts', state.fbAppId, 'public', 'data', collectionName);
 
@@ -24,6 +44,17 @@ export const getFirestorePathDoc = (collectionName, docId) =>
 
 const getProformaImagesCollection = (proformaId) =>
   collection(state.fbDb, 'artifacts', state.fbAppId, 'public', 'data', 'proformas', proformaId, 'images');
+
+export const getFirebaseDebugInfo = () => ({
+  connected: Boolean(state.fbUser && state.fbDb),
+  projectId: state.fbProjectId || EMBEDDED_FIREBASE_CONFIG.projectId || '--',
+  appId: state.fbAppId || '--',
+  uid: state.fbUser?.uid || null,
+  proformasPath: `artifacts/${state.fbAppId || '--'}/public/data/proformas`,
+  proformasCount: state.proformasList.length,
+  catalogCount: state.productCatalog.length,
+  lastError: state.fbLastError || ''
+});
 
 export const setCloudStatus = (status) => {
   const ind = document.getElementById('cloudSyncIndicator');
@@ -80,20 +111,42 @@ export const updateFirebaseDiagnosticUI = () => {
       diagBox.classList.add('hidden');
     }
   }
+
+  // Refresca también la barra de diagnóstico dentro de BD Proformas si está abierta
+  const historyModal = document.getElementById('historyModal');
+  if (historyModal && !historyModal.classList.contains('hidden')) {
+    callbacks.renderHistoryTable();
+  }
   callbacks.refreshIcons();
 };
 
 export const formatFirebaseErrorEs = (err) => {
   const code = err?.code || '';
   const msg = err?.message || String(err || '');
-  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation' || code === 'auth/configuration-not-found') {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  if (
+    msg.includes('requests-from-referer') ||
+    msg.includes('API_KEY_HTTP_REFERRER_BLOCKED') ||
+    code === 'auth/requests-from-referer-are-blocked'
+  ) {
+    return `Tu API Key en Google Cloud bloqueó el dominio actual (${origin}). Abre Google Cloud Console → Credenciales → tu API Key y agrega "${origin}/*" en Sitios web permitidos.`;
+  }
+  if (code === 'auth/api-key-not-valid' || msg.includes('API key not valid')) {
+    return `La apiKey configurada en src/cliente.config.js no es válida o fue revocada en Google Cloud.`;
+  }
+  if (
+    code === 'auth/operation-not-allowed' ||
+    code === 'auth/admin-restricted-operation' ||
+    code === 'auth/configuration-not-found'
+  ) {
     return `Activa el inicio de sesión ANÓNIMO en Firebase Console → Proyecto "${state.fbProjectId}" → Authentication → Sign-in method → Anónimo (Habilitar).`;
   }
   if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
-    return `Permiso denegado por las Reglas de Firestore en "${state.fbProjectId}". Copia las reglas recomendadas abajo y pégalas en Firestore Database → Reglas.`;
+    return `Permiso denegado por las Reglas de Firestore en "${state.fbProjectId}". Copia las reglas recomendadas y pégalas en Firestore Database → Reglas.`;
   }
   if (msg.includes('Timeout') || msg.includes('Tiempo de espera')) {
-    return `La base de datos Firestore de "${state.fbProjectId}" tardó demasiado en responder. Verifica que ya hayas creado la base de datos en Firebase Console → Firestore Database.`;
+    return `La base de datos Firestore de "${state.fbProjectId}" tardó demasiado en responder. Verifica tu internet y que Firestore Database esté creado en Firebase Console.`;
   }
   return `Error de Firebase (${code || 'red'}): ${msg}`;
 };
@@ -107,12 +160,19 @@ export const computeNextProfNumber = () => {
   return String(maxN + 1).padStart(4, '0');
 };
 
+const refreshOpenDashboard = () => {
+  const modal = document.getElementById('profitModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    callbacks.renderDashboard();
+  }
+};
+
 export const loadCompanyConfigOnce = async () => {
   if (!state.fbUser || !state.fbDb) return;
   try {
     const snap = await withTimeout(
       getDoc(getFirestorePathDoc('settings', 'company_config')),
-      5000,
+      7000,
       'Timeout al leer configuración en Firestore'
     );
     if (snap.exists()) {
@@ -128,17 +188,20 @@ export const loadCompanyConfigOnce = async () => {
       callbacks.applyCompanyConfigToUI(false);
     } else {
       await withTimeout(
-        setDoc(getFirestorePathDoc('settings', 'company_config'), {
-          ...state.companyConfig,
-          updatedAt: new Date().toISOString()
-        }),
-        5000,
+        setDoc(
+          getFirestorePathDoc('settings', 'company_config'),
+          sanitizeForFirestore({
+            ...state.companyConfig,
+            updatedAt: new Date().toISOString()
+          })
+        ),
+        7000,
         'Timeout al crear configuración inicial en Firestore'
       );
       callbacks.applyCompanyConfigToUI(false);
     }
   } catch (err) {
-    console.error('Error leyendo configuración de empresa:', err);
+    console.error('[ProformaTech DB] Error leyendo configuración de empresa:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     updateFirebaseDiagnosticUI();
     callbacks.applyCompanyConfigToUI(false);
@@ -166,16 +229,17 @@ export const startRealtimeSyncListeners = () => {
         state.fbLastError = '';
         updateFirebaseDiagnosticUI();
         callbacks.applyCompanyConfigToUI(true);
+        refreshOpenDashboard();
       }
     },
     (err) => {
-      console.error('Error en suscripción de configuración:', err);
+      console.error('[ProformaTech DB] Error en suscripción de configuración:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
       updateFirebaseDiagnosticUI();
     }
   );
 
-  // 2. Proformas
+  // 2. Proformas (sincroniza Historial, Contratos, Clientes, Vista Previa y Dashboard)
   const unsubProformas = onSnapshot(
     getFirestorePathCollection('proformas'),
     (snapshot) => {
@@ -203,6 +267,9 @@ export const startRealtimeSyncListeners = () => {
         return String(b.profNumber || '').localeCompare(String(a.profNumber || ''));
       });
 
+      state.fbLastError = '';
+      setCloudStatus('success');
+
       const inputProf = document.getElementById('f_profNumber');
       if (
         inputProf &&
@@ -218,9 +285,10 @@ export const startRealtimeSyncListeners = () => {
       callbacks.updateClientDatalists();
       callbacks.renderContractTable();
       callbacks.updatePreview();
+      refreshOpenDashboard();
     },
     (err) => {
-      console.error('Error en suscripción de proformas:', err);
+      console.error('[ProformaTech DB] Error en suscripción de proformas:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
       updateFirebaseDiagnosticUI();
       setCloudStatus('error');
@@ -243,10 +311,9 @@ export const startRealtimeSyncListeners = () => {
       });
       state.productCatalog = prods.sort((a, b) => a.desc.localeCompare(b.desc));
       callbacks.renderCatalogTable();
-      callbacks.updateDatalist();
     },
     (err) => {
-      console.error('Error en suscripción de productos:', err);
+      console.error('[ProformaTech DB] Error en suscripción de productos:', err);
     }
   );
 
@@ -254,79 +321,107 @@ export const startRealtimeSyncListeners = () => {
 };
 
 export const initFirebaseEngine = async (overrideConfig = null) => {
-  try {
-    setCloudStatus('syncing');
-    state.fbLastError = '';
-    clearFirestoreListeners();
+  if (initPromiseInFlight && !overrideConfig) {
+    return initPromiseInFlight;
+  }
 
-    const configObj = overrideConfig || EMBEDDED_FIREBASE_CONFIG;
-    if (!configObj || !configObj.apiKey) {
-      state.fbLastError = 'No hay credenciales de Firebase configuradas.';
+  const runInit = async () => {
+    try {
+      setCloudStatus('syncing');
+      state.fbLastError = '';
+      clearFirestoreListeners();
+
+      const configObj = overrideConfig || EMBEDDED_FIREBASE_CONFIG;
+      if (!configObj || !configObj.apiKey || !configObj.projectId) {
+        state.fbLastError = 'Faltan credenciales de Firebase (apiKey o projectId) en src/cliente.config.js.';
+        setCloudStatus('error');
+        updateFirebaseDiagnosticUI();
+        return false;
+      }
+
+      state.fbProjectId = configObj.projectId || 'firebase-project';
+      state.fbAppId = configObj.projectId || 'proformatech-enterprise';
+
+      if (state.fbApp) {
+        try {
+          await deleteApp(state.fbApp);
+        } catch (_) {}
+        state.fbApp = null;
+      }
+
+      const appInstanceName = 'pf_app_' + Date.now();
+      state.fbApp = initializeApp(configObj, appInstanceName);
+      state.fbAuth = getAuth(state.fbApp);
+
+      try {
+        state.fbDb = initializeFirestore(state.fbApp, {
+          experimentalAutoDetectLongPolling: true,
+          useFetchStreams: false
+        });
+      } catch (_) {
+        state.fbDb = getFirestore(state.fbApp);
+      }
+
+      const txt = document.getElementById('preloaderText');
+      if (txt) txt.innerText = `Autenticando en ${state.fbProjectId}...`;
+
+      const cred = await withTimeout(
+        signInAnonymously(state.fbAuth),
+        10000,
+        'Timeout de autenticación anónima'
+      );
+      state.fbUser = cred.user;
+
+      if (txt) txt.innerText = `Sincronizando datos de ${state.fbProjectId}...`;
+
+      // Arranca los listeners inmediatamente para que las proformas carguen sin bloqueos
+      startRealtimeSyncListeners();
+      await loadCompanyConfigOnce();
+      updateFirebaseDiagnosticUI();
+      setCloudStatus('success');
+      return true;
+    } catch (err) {
+      console.error('[ProformaTech DB] Error al inicializar Firebase:', err);
+      state.fbLastError = formatFirebaseErrorEs(err);
       setCloudStatus('error');
       updateFirebaseDiagnosticUI();
       return false;
     }
+  };
 
-    state.fbProjectId = configObj.projectId || 'firebase-project';
-    state.fbAppId = configObj.projectId || 'proformatech-enterprise';
+  initPromiseInFlight = runInit().finally(() => {
+    initPromiseInFlight = null;
+  });
+  return initPromiseInFlight;
+};
 
-    if (state.fbApp) {
-      try {
-        await deleteApp(state.fbApp);
-      } catch (_) {}
-      state.fbApp = null;
-    }
-
-    const appInstanceName = 'pf_app_' + Date.now();
-    state.fbApp = initializeApp(configObj, appInstanceName);
-    state.fbAuth = getAuth(state.fbApp);
-
-    try {
-      state.fbDb = initializeFirestore(state.fbApp, {
-        experimentalAutoDetectLongPolling: true,
-        useFetchStreams: false
-      });
-    } catch (_) {
-      state.fbDb = getFirestore(state.fbApp);
-    }
-
-    const txt = document.getElementById('preloaderText');
-    if (txt) txt.innerText = `Autenticando en ${state.fbProjectId}...`;
-
-    const cred = await withTimeout(
-      signInAnonymously(state.fbAuth),
-      6000,
-      'Timeout de autenticación anónima'
-    );
-    state.fbUser = cred.user;
-
-    if (txt) txt.innerText = `Sincronizando datos de ${state.fbProjectId}...`;
-
-    await loadCompanyConfigOnce();
-    startRealtimeSyncListeners();
-    updateFirebaseDiagnosticUI();
-    setCloudStatus('success');
-    return true;
-  } catch (err) {
-    console.error('Error al inicializar Firebase:', err);
-    state.fbLastError = formatFirebaseErrorEs(err);
-    setCloudStatus('error');
-    updateFirebaseDiagnosticUI();
-    return false;
-  }
+// Reconecta automáticamente si la sesión aún no estaba lista al guardar
+export const ensureFirebaseReady = async () => {
+  if (state.fbUser && state.fbDb) return true;
+  return initFirebaseEngine();
 };
 
 export const saveCompanyConfigDoc = async (configObj) => {
-  if (!state.fbUser || !state.fbDb) return;
-  await setDoc(getFirestorePathDoc('settings', 'company_config'), configObj);
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
+  await setDoc(getFirestorePathDoc('settings', 'company_config'), sanitizeForFirestore(configObj));
 };
 
 export const saveProformaDoc = async (docId, dataObj) => {
-  if (!state.fbUser || !state.fbDb) throw new Error('Sin conexión a Firebase');
-  await setDoc(getFirestorePathDoc('proformas', docId), dataObj);
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
+  await setDoc(getFirestorePathDoc('proformas', docId), sanitizeForFirestore(dataObj));
 };
 
-// Guarda cada imagen anexa en su propio documento dentro de la subcolección "images"
+export const updateProformaStatusDoc = async (docId, newStatus) => {
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
+  await updateDoc(getFirestorePathDoc('proformas', docId), {
+    status: newStatus,
+    updatedAt: new Date().toISOString()
+  });
+};
+
 export const saveProformaImages = async (proformaId, imagesArray = []) => {
   if (!state.fbUser || !state.fbDb || !proformaId) return;
   const imgsCol = getProformaImagesCollection(proformaId);
@@ -343,7 +438,6 @@ export const saveProformaImages = async (proformaId, imagesArray = []) => {
     });
   }
 
-  // Elimina fotos anteriores si el usuario las quitó antes de guardar
   for (const oldDoc of existingSnap.docs) {
     if (!keepIds.has(oldDoc.id)) {
       await deleteDoc(oldDoc.ref);
@@ -351,7 +445,6 @@ export const saveProformaImages = async (proformaId, imagesArray = []) => {
   }
 };
 
-// Descarga las imágenes anexas solo cuando se carga esa proforma específica
 export const loadProformaImages = async (proformaId) => {
   if (!state.fbUser || !state.fbDb || !proformaId) return [];
   try {
@@ -366,32 +459,34 @@ export const loadProformaImages = async (proformaId) => {
     rows.sort((a, b) => a.index - b.index);
     return rows.map((r) => r.dataUrl);
   } catch (err) {
-    console.error('Error cargando fotos de la proforma:', err);
+    console.error('[ProformaTech DB] Error cargando fotos de la proforma:', err);
     return [];
   }
 };
 
 export const deleteProformaDoc = async (docId) => {
-  if (!state.fbUser || !state.fbDb) throw new Error('Sin conexión a Firebase');
-  // Limpia primero las fotos asociadas para no desperdiciar espacio en Firestore
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
   try {
     const imgsSnap = await getDocs(getProformaImagesCollection(docId));
     for (const imgDoc of imgsSnap.docs) {
       await deleteDoc(imgDoc.ref);
     }
   } catch (err) {
-    console.warn('No se pudieron limpiar fotos asociadas:', err);
+    console.warn('[ProformaTech DB] No se pudieron limpiar fotos asociadas:', err);
   }
   await deleteDoc(getFirestorePathDoc('proformas', docId));
 };
 
 export const saveCatalogProductDoc = async (prodId, dataObj) => {
-  if (!state.fbUser || !state.fbDb) throw new Error('Sin conexión a Firebase');
-  await setDoc(getFirestorePathDoc('products', prodId), dataObj);
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
+  await setDoc(getFirestorePathDoc('products', prodId), sanitizeForFirestore(dataObj));
 };
 
 export const deleteCatalogProductDoc = async (prodId) => {
-  if (!state.fbUser || !state.fbDb) throw new Error('Sin conexión a Firebase');
+  const ready = await ensureFirebaseReady();
+  if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
   await deleteDoc(getFirestorePathDoc('products', prodId));
 };
 
@@ -401,7 +496,7 @@ export const retryFirebaseConnection = async () => {
   if (ok) {
     callbacks.showToast(`¡Conectado correctamente a ${state.fbProjectId}!`);
   } else {
-    callbacks.showToast('Aún sin conexión. Revisa el aviso de diagnóstico.');
+    callbacks.showToast(state.fbLastError || 'Aún sin conexión. Revisa el diagnóstico.');
   }
 };
 

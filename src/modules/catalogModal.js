@@ -9,11 +9,15 @@ import { askConfirm } from '../ui/notifications.js';
 export const openCatalogModal = () => {
   renderCatalogTable();
   document.getElementById('catalogModal')?.classList.remove('hidden');
+  callbacks.refreshIcons();
 };
 
 export const closeCatalogModal = () => {
   document.getElementById('catalogModal')?.classList.add('hidden');
 };
+
+// Compatibilidad segura con referencias previas
+export const updateDatalist = () => {};
 
 export const renderCatalogTable = () => {
   const tbody = document.getElementById('catalogTableBody');
@@ -22,7 +26,7 @@ export const renderCatalogTable = () => {
   tbody.innerHTML = '';
 
   if (state.productCatalog.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 font-medium">Aún no hay productos en el catálogo. Agrega uno arriba.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 font-medium">Aún no hay productos en el catálogo. Agrega uno arriba o pulsa "Importar de Proformas".</td></tr>`;
     return;
   }
 
@@ -44,22 +48,6 @@ export const renderCatalogTable = () => {
   callbacks.refreshIcons();
 };
 
-export const updateDatalist = () => {
-  const dl = document.getElementById('inventoryList');
-  if (!dl) return;
-  dl.innerHTML = '';
-  const seen = new Set();
-  state.productCatalog.forEach((p) => {
-    const desc = (p.desc || '').trim().toUpperCase();
-    if (desc && !seen.has(desc)) {
-      seen.add(desc);
-      const opt = document.createElement('option');
-      opt.value = desc;
-      dl.appendChild(opt);
-    }
-  });
-};
-
 export const addCatalogItem = async () => {
   const descEl = document.getElementById('cat_desc');
   const costEl = document.getElementById('cat_cost');
@@ -72,26 +60,23 @@ export const addCatalogItem = async () => {
     callbacks.showToast('Escribe la descripción del producto.');
     return;
   }
-  if (!state.fbUser || !state.fbDb) {
-    callbacks.showToast('Sin conexión activa con Firebase.');
-    return;
-  }
 
   descEl.value = '';
   costEl.value = '';
   priceEl.value = '';
   try {
     setCloudStatus('syncing');
-    const newId = 'PROD_' + Date.now();
-    await saveCatalogProductDoc(newId, {
-      id: newId,
+    const existing = state.productCatalog.find((p) => p.desc === desc);
+    const prodId = existing ? existing.id : 'PROD_' + Date.now();
+    await saveCatalogProductDoc(prodId, {
+      id: prodId,
       desc,
       cost,
       price,
-      createdAt: new Date().toISOString()
+      updatedAt: new Date().toISOString()
     });
     setCloudStatus('success');
-    callbacks.showToast('Producto guardado en Firebase.');
+    callbacks.showToast(existing ? 'Producto actualizado en Catálogo.' : 'Producto guardado en Firebase.');
   } catch (error) {
     console.error(error);
     setCloudStatus('error');
@@ -99,9 +84,65 @@ export const addCatalogItem = async () => {
   }
 };
 
+export const syncCatalogFromProformas = async (btn) => {
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Importando...';
+    btn.disabled = true;
+    callbacks.refreshIcons();
+  }
+
+  try {
+    const existingDescs = new Set(state.productCatalog.map((p) => (p.desc || '').trim().toUpperCase()));
+    const toImport = new Map();
+
+    state.proformasList.forEach((pf) => {
+      (pf.items || []).forEach((it) => {
+        const desc = String(it.desc || '').trim().toUpperCase();
+        if (!desc || desc === '-' || existingDescs.has(desc)) return;
+        const cost = parseFloat(it.cost) || 0;
+        const price = parseFloat(it.price) || 0;
+        if (!toImport.has(desc) || price > 0) {
+          toImport.set(desc, { desc, cost, price });
+        }
+      });
+    });
+
+    if (toImport.size === 0) {
+      callbacks.showToast('Tu Catálogo ya tiene todos los productos de tus proformas.');
+      return;
+    }
+
+    setCloudStatus('syncing');
+    let idx = 0;
+    for (const entry of toImport.values()) {
+      const newId = `PROD_${Date.now()}_${idx++}`;
+      await saveCatalogProductDoc(newId, {
+        id: newId,
+        desc: entry.desc,
+        cost: entry.cost,
+        price: entry.price,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    }
+    setCloudStatus('success');
+    callbacks.showToast(`Se importaron ${toImport.size} producto(s) históricos al Catálogo.`);
+  } catch (err) {
+    console.error('Error sincronizando catálogo:', err);
+    setCloudStatus('error');
+    callbacks.showToast('Error al importar productos históricos.');
+  } finally {
+    if (btn) {
+      btn.innerHTML = origHtml;
+      btn.disabled = false;
+      callbacks.refreshIcons();
+    }
+  }
+};
+
 export const deleteCatalogItem = (id) => {
   askConfirm('Eliminar Producto', '¿Deseas eliminar este producto del catálogo en Firebase?', async () => {
-    if (!state.fbUser || !state.fbDb) return;
     try {
       setCloudStatus('syncing');
       await deleteCatalogProductDoc(id);

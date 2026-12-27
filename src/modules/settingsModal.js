@@ -85,6 +85,10 @@ export const openSettingsModal = (initialTab = 'brand') => {
   renderConfigAssetPreview('logoData');
   renderConfigAssetPreview('bgData');
   renderConfigAssetPreview('sigData');
+  /* FAVICON_SETTINGS_OPEN */
+  state.draftCompanyAssets.faviconData = c.faviconData || '';
+  setVal('set_faviconUrl', c.faviconData?.startsWith('data:') ? '(Favicon optimizado cargado)' : c.faviconData || '');
+  renderConfigAssetPreview('faviconData');
 
   setVal('set_bankHolder', c.bankHolder);
   setVal('set_bankLine1', c.bankLine1);
@@ -162,6 +166,8 @@ export const saveCompanySettings = async (btn) => {
     logoData: normalizeImgurUrl(state.draftCompanyAssets.logoData || ''),
     bgData: normalizeImgurUrl(state.draftCompanyAssets.bgData || ''),
     sigData: normalizeImgurUrl(state.draftCompanyAssets.sigData || ''),
+    /* FAVICON_SETTINGS_SAVE */
+    faviconData: normalizeImgurUrl(state.draftCompanyAssets.faviconData || ''),
     bankHolder: getVal('set_bankHolder', '').toUpperCase(),
     bankLine1: getVal('set_bankLine1', '').toUpperCase(),
     bankLine2: getVal('set_bankLine2', '').toUpperCase(),

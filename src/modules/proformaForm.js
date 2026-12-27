@@ -2,10 +2,13 @@ import { cleanProformaCode } from '../config/constants.js';
 import { state, callbacks } from '../config/state.js';
 import {
   computeNextProfNumber,
+  ensureFirebaseReady,
+  formatFirebaseErrorEs,
   saveProformaDoc,
   saveProformaImages,
   saveCatalogProductDoc,
-  setCloudStatus
+  setCloudStatus,
+  updateFirebaseDiagnosticUI
 } from '../services/firebaseService.js';
 import {
   restoreAutoDraft,
@@ -335,16 +338,24 @@ export const renderProformaImagesUI = () => {
 };
 
 export const saveProforma = async (btn) => {
-  if (btn.disabled) return;
-  if (!state.fbUser || !state.fbDb) {
-    callbacks.showToast('No hay conexión activa con Firebase.');
-    return;
-  }
-  const oTxt = btn.innerHTML;
+  if (btn?.disabled) return;
+  const oTxt = btn ? btn.innerHTML : '';
+
   try {
-    btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Guardando...';
-    btn.disabled = true;
-    callbacks.refreshIcons();
+    if (btn) {
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Guardando...';
+      btn.disabled = true;
+      callbacks.refreshIcons();
+    }
+
+    // Intenta reconectar automáticamente si Firebase aún no estaba activo
+    const ready = await ensureFirebaseReady();
+    if (!ready) {
+      callbacks.showToast(state.fbLastError || 'No hay conexión activa con Firebase. Abre BD Proformas para ver el diagnóstico.');
+      setCloudStatus('error');
+      if (btn) btn.innerHTML = '<i data-lucide="cloud-off" class="w-4 h-4"></i> Sin Red';
+      return;
+    }
 
     const totals = getCalculatedTotals();
     const qrEl = document.getElementById('f_yape_qr_url');
@@ -365,11 +376,11 @@ export const saveProforma = async (btn) => {
       clientDoc: document.getElementById('f_clientDoc')?.value || '',
       clientPhone: document.getElementById('f_clientPhone')?.value || '',
       clientAddress: document.getElementById('f_clientAddress')?.value || '',
-      cost: totals.cost,
-      total: totals.venta,
-      profit: totals.ganancia,
+      cost: Number(totals.cost) || 0,
+      total: Number(totals.venta) || 0,
+      profit: Number(totals.ganancia) || 0,
       status: document.getElementById('f_status')?.value || 'Solo Proforma',
-      viewMode: state.viewMode,
+      viewMode: state.viewMode || 'detalle',
       generalDesc: document.getElementById('f_generalDesc')?.value || '',
       manualCost: document.getElementById('f_manualCost')?.value || '',
       manualTotal: document.getElementById('f_manualTotal')?.value || '',
@@ -382,7 +393,7 @@ export const saveProforma = async (btn) => {
       obsNotas: document.getElementById('f_obsNotas')?.value || '',
       imagesCount: state.proformaImages.length,
       items: state.items.map((i) => ({
-        qty: i.qty,
+        qty: parseFloat(i.qty) || 1,
         desc: (i.desc || '').trim().toUpperCase(),
         cost: parseFloat(i.cost) || 0,
         price: parseFloat(i.price) || 0
@@ -392,19 +403,39 @@ export const saveProforma = async (btn) => {
 
     setCloudStatus('syncing');
     await saveProformaDoc(docId, dataObj);
-    await saveProformaImages(docId, state.proformaImages);
     state.currentEditId = docId;
 
-    const { added, updated } = await syncItemsToCatalog(dataObj.items);
+    // Guardar fotos de forma aislada para que nunca bloquee el guardado principal
+    let imgWarn = false;
+    if (state.proformaImages.length > 0 || (existingRecord?.imagesCount || 0) > 0) {
+      try {
+        await saveProformaImages(docId, state.proformaImages);
+      } catch (imgErr) {
+        imgWarn = true;
+        console.error('[ProformaTech DB] Proforma guardada, pero falló guardar fotos:', imgErr);
+      }
+    }
+
+    // Sincronizar catálogo de forma aislada
+    let added = 0;
+    let updated = 0;
+    try {
+      const res = await syncItemsToCatalog(dataObj.items);
+      added = res.added;
+      updated = res.updated;
+    } catch (catErr) {
+      console.error('[ProformaTech DB] Proforma guardada, pero falló sincronizar catálogo:', catErr);
+    }
 
     setCloudStatus('success');
     await saveAutoDraft(true);
 
-    btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Guardado!';
+    if (btn) btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Guardado!';
     const extras = [];
-    if (state.proformaImages.length > 0) extras.push(`${state.proformaImages.length} foto(s)`);
+    if (state.proformaImages.length > 0 && !imgWarn) extras.push(`${state.proformaImages.length} foto(s)`);
     if (added > 0) extras.push(`${added} producto(s) nuevos en Catálogo`);
     if (updated > 0) extras.push(`${updated} actualizado(s)`);
+    if (imgWarn) extras.push('aviso: revisa fotos');
 
     callbacks.showToast(
       extras.length > 0
@@ -412,16 +443,21 @@ export const saveProforma = async (btn) => {
         : 'Proforma guardada en Firebase Firestore.'
     );
   } catch (e) {
-    console.error('Error guardando proforma:', e);
-    callbacks.showToast('Error al guardar en Firebase.');
+    console.error('[ProformaTech DB] Error guardando proforma:', e);
+    const niceErr = formatFirebaseErrorEs(e);
+    state.fbLastError = niceErr;
+    updateFirebaseDiagnosticUI();
+    callbacks.showToast(niceErr);
     setCloudStatus('error');
-    btn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i> Error';
+    if (btn) btn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i> Error';
   } finally {
-    setTimeout(() => {
-      btn.innerHTML = oTxt;
-      btn.disabled = false;
-      callbacks.refreshIcons();
-    }, 2000);
+    if (btn) {
+      setTimeout(() => {
+        btn.innerHTML = oTxt;
+        btn.disabled = false;
+        callbacks.refreshIcons();
+      }, 2000);
+    }
   }
 };
 

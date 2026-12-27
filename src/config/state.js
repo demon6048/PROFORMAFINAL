@@ -4,7 +4,7 @@ import { EMBEDDED_FIREBASE_CONFIG } from './firebaseConfig.js';
 // Estado global centralizado compartido entre todos los módulos
 export const state = {
   companyConfig: structuredClone(DEFAULT_COMPANY_CONFIG),
-  draftCompanyAssets: { logoData: '', bgData: '', sigData: '' },
+  draftCompanyAssets: { logoData: '', bgData: '', sigData: '', faviconData: '' },
   items: [{ id: 1, qty: 1, desc: '', cost: 0, price: 0 }],
   viewMode: 'detalle',
   currentEditId: null,
@@ -48,5 +48,6 @@ export const callbacks = {
   updateClientDatalists: () => {},
   renderContractTable: () => {},
   renderCatalogTable: () => {},
-  updateDatalist: () => {}
+  updateDatalist: () => {},
+  renderDashboard: () => {}
 };

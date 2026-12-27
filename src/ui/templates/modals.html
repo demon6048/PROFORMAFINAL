@@ -217,7 +217,52 @@
                         </div>
                     </div>
                 </div>
+            
+            <!-- TARJETA DE CONFIGURACIÓN: FAVICON DEL NAVEGADOR -->
+            <div class="mt-4 bg-white border border-indigo-200/80 rounded-2xl p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h4 class="text-xs font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="globe" class="w-4 h-4 text-indigo-600"></i> Favicon del Navegador (Ícono de Pestaña)
+                        </h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Se muestra en la pestaña del navegador y al guardar el acceso directo en celulares. Recomendado: PNG/SVG cuadrado.</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="window.useLogoAsFavicon()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold transition-colors">
+                            Usar mi Logo
+                        </button>
+                        <button type="button" onclick="window.clearConfigAsset('faviconData')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold transition-colors">
+                            Quitar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div class="md:col-span-4 flex items-center gap-3">
+                        <div id="set_faviconPreview" class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img src="/favicon.svg" class="w-10 h-10 object-contain" alt="Favicon">
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <span class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Vista previa pestaña</span>
+                            <div class="flex items-center gap-2 bg-slate-800 text-white px-2.5 py-1.5 rounded-t-lg border border-slate-700 max-w-[190px]">
+                                <img id="set_faviconTabIcon" src="/favicon.svg" class="w-4 h-4 object-contain shrink-0 rounded-sm" alt="">
+                                <span id="set_faviconTabTitle" class="text-[11px] font-semibold truncate">PROFORMATECH</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-8 space-y-2">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="set_faviconUrl" oninput="window.handleConfigAssetUrl('faviconData', this.value)" placeholder="Pega URL directa (PNG/SVG/ICO/Imgur) o sube un archivo..." class="flex-1 border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-medium">
+                            <label class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir Ícono
+                                <input type="file" accept="image/png,image/svg+xml,image/x-icon,image/jpeg,image/webp" onchange="window.handleConfigAssetUpload('faviconData', this)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
             </div>
+</div>
 
             <!-- PESTAÑA 3: BANCOS, BILLETERA & CONDICIONES POR DEFECTO -->
             <div id="tabPanel_finance" class="cfg-tab-panel hidden space-y-5">

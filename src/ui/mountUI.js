@@ -16,15 +16,7 @@ export const mountAppUI = () => {
       ${editorPanelHtml}
       ${previewPanelHtml}
       ${modalsHtml}
+      ${dashboardModalHtml}
     </main>
   `;
-
-  // Sustituye el modal básico anterior por el Dashboard Tecnológico Multinivel
-  const oldProfitModal = document.getElementById('profitModal');
-  if (oldProfitModal) {
-    oldProfitModal.outerHTML = dashboardModalHtml;
-  } else {
-    const mainEl = appRoot.querySelector('main');
-    if (mainEl) mainEl.insertAdjacentHTML('beforeend', dashboardModalHtml);
-  }
 };

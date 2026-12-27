@@ -36,7 +36,8 @@ import {
   applyCompanyConfigToUI,
   handleConfigAssetUpload,
   handleConfigAssetUrl,
-  clearConfigAsset
+  clearConfigAsset,
+  useLogoAsFavicon
 } from './modules/assetsManager.js';
 import {
   togglePasswordVisibility,
@@ -76,7 +77,8 @@ import {
   closeHistory,
   renderHistoryTable,
   loadProforma,
-  deleteProformaRecord
+  deleteProformaRecord,
+  changeProformaStatus
 } from './modules/historyModal.js';
 import {
   openCatalogModal,
@@ -84,7 +86,8 @@ import {
   renderCatalogTable,
   updateDatalist,
   addCatalogItem,
-  deleteCatalogItem
+  deleteCatalogItem,
+  syncCatalogFromProformas
 } from './modules/catalogModal.js';
 import {
   openContractModal,
@@ -94,6 +97,7 @@ import {
 import {
   openProfitModal,
   closeProfitModal,
+  renderDashboard,
   setDashPreset,
   applyDashCustomFilters,
   setDashLevelTab,
@@ -117,7 +121,8 @@ Object.assign(callbacks, {
   updateClientDatalists,
   renderContractTable,
   renderCatalogTable,
-  updateDatalist
+  updateDatalist,
+  renderDashboard
 });
 
 // 3. Exponer manejadores globales para los eventos de las plantillas HTML
@@ -170,6 +175,7 @@ Object.assign(window, {
   renderHistoryTable,
   loadProforma,
   deleteProformaRecord,
+  changeProformaStatus,
 
   // Contratos
   openContractModal,
@@ -180,6 +186,7 @@ Object.assign(window, {
   closeCatalogModal,
   addCatalogItem,
   deleteCatalogItem,
+  syncCatalogFromProformas,
 
   // Dashboard Financiero Multinivel
   openProfitModal,
@@ -190,7 +197,7 @@ Object.assign(window, {
   exportDashCSV,
   openProformaFromDash,
 
-  // Configuración Empresarial y Firebase
+  // Configuración Empresarial, Favicon y Firebase
   openSettingsModal,
   closeSettingsModal,
   switchSettingsTab,
@@ -201,6 +208,7 @@ Object.assign(window, {
   handleConfigAssetUpload,
   handleConfigAssetUrl,
   clearConfigAsset,
+  useLogoAsFavicon,
   retryFirebaseConnection,
   copyRecommendedRules,
 

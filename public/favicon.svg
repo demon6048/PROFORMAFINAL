@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="pfGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="55%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#pfGrad)"/>
+  <rect x="7" y="7" width="50" height="50" rx="11" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+  <path d="M21 19h15c6.2 0 10 3.6 10 9.4S42.2 38 36 38h-8v8h-7V19zm7 13h7.5c2.6 0 4.2-1.3 4.2-3.6s-1.6-3.5-4.2-3.5H28V32z" fill="#ffffff"/>
+  <circle cx="46" cy="45" r="4.5" fill="#34d399"/>
+</svg>

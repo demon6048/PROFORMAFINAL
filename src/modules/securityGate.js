@@ -145,7 +145,7 @@ export const initSecurityGate = async () => {
 
   let fbOk = false;
   try {
-    fbOk = await withTimeout(initFirebaseEngine(), 8000, 'Timeout global de conexión Firebase');
+    fbOk = await withTimeout(initFirebaseEngine(), 14000, 'Timeout global de conexión Firebase');
   } catch (err) {
     console.warn('Timeout global en arranque Firebase:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
