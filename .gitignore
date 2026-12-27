@@ -5,3 +5,5 @@ dist
 .DS_Store
 .backup-parche-*
 parche-*.mjs
+.backup-bd-fix-*
+.github-cuentas.json

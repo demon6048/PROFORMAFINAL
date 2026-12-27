@@ -19,7 +19,7 @@ import { state, callbacks } from '../config/state.js';
 
 let initPromiseInFlight = null;
 
-// Limpia valores undefined o NaN que hacen fallar setDoc() en Firestore
+// Limpia undefined y NaN para que Firestore nunca rechace un setDoc/updateDoc
 export const sanitizeForFirestore = (value) => {
   if (value === undefined) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -36,14 +36,88 @@ export const sanitizeForFirestore = (value) => {
   return value;
 };
 
-export const getFirestorePathCollection = (collectionName) =>
-  collection(state.fbDb, 'artifacts', state.fbAppId, 'public', 'data', collectionName);
+export const getFirestorePathCollection = (collectionName, customAppId = null) =>
+  collection(state.fbDb, 'artifacts', customAppId || state.fbAppId, 'public', 'data', collectionName);
 
-export const getFirestorePathDoc = (collectionName, docId) =>
-  doc(state.fbDb, 'artifacts', state.fbAppId, 'public', 'data', collectionName, docId);
+export const getFirestorePathDoc = (collectionName, docId, customAppId = null) =>
+  doc(state.fbDb, 'artifacts', customAppId || state.fbAppId, 'public', 'data', collectionName, docId);
 
 const getProformaImagesCollection = (proformaId) =>
   collection(state.fbDb, 'artifacts', state.fbAppId, 'public', 'data', 'proformas', proformaId, 'images');
+
+const normalizeProformaRecord = (docId, raw) => {
+  let parsedItems = raw?.items;
+  if (typeof parsedItems === 'string') {
+    try {
+      parsedItems = JSON.parse(parsedItems);
+    } catch (_) {
+      parsedItems = [];
+    }
+  }
+  return {
+    ...raw,
+    id: docId,
+    items: Array.isArray(parsedItems) ? parsedItems : []
+  };
+};
+
+const sortProformasList = (list) =>
+  [...list].sort((a, b) => {
+    const dA = new Date(a.date || 0).getTime() || 0;
+    const dB = new Date(b.date || 0).getTime() || 0;
+    if (dB !== dA) return dB - dA;
+    const uDiff = String(b.updatedAt || b.createdAt || '').localeCompare(
+      String(a.updatedAt || a.createdAt || '')
+    );
+    if (uDiff !== 0) return uDiff;
+    return String(b.profNumber || '').localeCompare(String(a.profNumber || ''));
+  });
+
+const refreshOpenDashboard = () => {
+  const modal = document.getElementById('profitModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    callbacks.renderDashboard();
+  }
+};
+
+// Refresca todos los módulos dependientes de proformas (BD Proformas, Contratos, Clientes, Dashboard)
+export const notifyProformasUpdated = () => {
+  const inputProf = document.getElementById('f_profNumber');
+  if (
+    inputProf &&
+    (!inputProf.value ||
+      inputProf.value === '...' ||
+      (!state.currentEditId && !state.draftRestored && inputProf.dataset.autoAssigned === '1'))
+  ) {
+    inputProf.value = computeNextProfNumber();
+    inputProf.dataset.autoAssigned = '1';
+  }
+
+  callbacks.renderHistoryTable();
+  callbacks.updateClientDatalists();
+  callbacks.renderContractTable();
+  callbacks.updatePreview();
+  refreshOpenDashboard();
+};
+
+// Actualiza la lista en memoria de inmediato tras guardar/editar para respuesta instantánea
+export const upsertProformaInLocalState = (dataObj) => {
+  if (!dataObj || !dataObj.id) return;
+  const normalized = normalizeProformaRecord(dataObj.id, dataObj);
+  const idx = state.proformasList.findIndex((p) => p.id === normalized.id);
+  if (idx >= 0) {
+    state.proformasList[idx] = { ...state.proformasList[idx], ...normalized };
+  } else {
+    state.proformasList.unshift(normalized);
+  }
+  state.proformasList = sortProformasList(state.proformasList);
+  notifyProformasUpdated();
+};
+
+export const removeProformaFromLocalState = (docId) => {
+  state.proformasList = state.proformasList.filter((p) => p.id !== docId);
+  notifyProformasUpdated();
+};
 
 export const getFirebaseDebugInfo = () => ({
   connected: Boolean(state.fbUser && state.fbDb),
@@ -53,7 +127,9 @@ export const getFirebaseDebugInfo = () => ({
   proformasPath: `artifacts/${state.fbAppId || '--'}/public/data/proformas`,
   proformasCount: state.proformasList.length,
   catalogCount: state.productCatalog.length,
-  lastError: state.fbLastError || ''
+  lastError: state.fbLastError || '',
+  legacyAppId: state.fbLegacyAppIdDetected || '',
+  legacyCount: state.fbLegacyCount || 0
 });
 
 export const setCloudStatus = (status) => {
@@ -112,7 +188,6 @@ export const updateFirebaseDiagnosticUI = () => {
     }
   }
 
-  // Refresca también la barra de diagnóstico dentro de BD Proformas si está abierta
   const historyModal = document.getElementById('historyModal');
   if (historyModal && !historyModal.classList.contains('hidden')) {
     callbacks.renderHistoryTable();
@@ -133,7 +208,7 @@ export const formatFirebaseErrorEs = (err) => {
     return `Tu API Key en Google Cloud bloqueó el dominio actual (${origin}). Abre Google Cloud Console → Credenciales → tu API Key y agrega "${origin}/*" en Sitios web permitidos.`;
   }
   if (code === 'auth/api-key-not-valid' || msg.includes('API key not valid')) {
-    return `La apiKey configurada en src/cliente.config.js no es válida o fue revocada en Google Cloud.`;
+    return 'La apiKey configurada en src/cliente.config.js no es válida o fue revocada en Google Cloud.';
   }
   if (
     code === 'auth/operation-not-allowed' ||
@@ -143,10 +218,10 @@ export const formatFirebaseErrorEs = (err) => {
     return `Activa el inicio de sesión ANÓNIMO en Firebase Console → Proyecto "${state.fbProjectId}" → Authentication → Sign-in method → Anónimo (Habilitar).`;
   }
   if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
-    return `Permiso denegado por las Reglas de Firestore en "${state.fbProjectId}". Copia las reglas recomendadas y pégalas en Firestore Database → Reglas.`;
+    return `Permiso denegado por las Reglas de Firestore en "${state.fbProjectId}". Ve a Firestore Database → Reglas y permite read, write si request.auth != null.`;
   }
   if (msg.includes('Timeout') || msg.includes('Tiempo de espera')) {
-    return `La base de datos Firestore de "${state.fbProjectId}" tardó demasiado en responder. Verifica tu internet y que Firestore Database esté creado en Firebase Console.`;
+    return `Firestore ("${state.fbProjectId}") tardó demasiado en responder. Verifica tu conexión y que Firestore Database ya esté creado en Firebase Console.`;
   }
   return `Error de Firebase (${code || 'red'}): ${msg}`;
 };
@@ -160,10 +235,105 @@ export const computeNextProfNumber = () => {
   return String(maxN + 1).padStart(4, '0');
 };
 
-const refreshOpenDashboard = () => {
-  const modal = document.getElementById('profitModal');
-  if (modal && !modal.classList.contains('hidden')) {
-    callbacks.renderDashboard();
+// Revisa si existen proformas antiguas en la ruta legacy "proformatech-enterprise"
+const checkLegacyProformasPath = async () => {
+  if (!state.fbDb || !state.fbUser) return;
+  const legacyId = 'proformatech-enterprise';
+  if (state.fbAppId === legacyId) return;
+  try {
+    const snap = await withTimeout(
+      getDocs(getFirestorePathCollection('proformas', legacyId)),
+      6000,
+      'Timeout verificando ruta anterior'
+    );
+    if (snap.size > 0) {
+      state.fbLegacyAppIdDetected = legacyId;
+      state.fbLegacyCount = snap.size;
+    } else {
+      state.fbLegacyAppIdDetected = '';
+      state.fbLegacyCount = 0;
+    }
+  } catch (_) {
+    state.fbLegacyAppIdDetected = '';
+    state.fbLegacyCount = 0;
+  }
+};
+
+// Importa proformas desde la ruta legacy hacia la ruta actual en un clic
+export const migrateLegacyProformas = async () => {
+  const ready = await ensureFirebaseReady();
+  if (!ready || !state.fbLegacyAppIdDetected) return;
+  try {
+    setCloudStatus('syncing');
+    const legacySnap = await withTimeout(
+      getDocs(getFirestorePathCollection('proformas', state.fbLegacyAppIdDetected)),
+      10000,
+      'Timeout leyendo proformas antiguas'
+    );
+    let moved = 0;
+    for (const d of legacySnap.docs) {
+      const data = normalizeProformaRecord(d.id, d.data());
+      await withTimeout(
+        setDoc(getFirestorePathDoc('proformas', d.id), sanitizeForFirestore(data)),
+        10000,
+        'Timeout copiando proforma antigua'
+      );
+      moved++;
+    }
+    state.fbLegacyAppIdDetected = '';
+    state.fbLegacyCount = 0;
+    await fetchProformasOnce(true);
+    setCloudStatus('success');
+    callbacks.showToast(`Se recuperaron ${moved} proforma(s) de la ruta anterior.`);
+  } catch (err) {
+    console.error('[ProformaTech DB] Error migrando proformas legacy:', err);
+    state.fbLastError = formatFirebaseErrorEs(err);
+    setCloudStatus('error');
+    updateFirebaseDiagnosticUI();
+    callbacks.showToast(state.fbLastError);
+  }
+};
+
+// Lectura directa (getDocs) para asegurar que BD Proformas y Contratos siempre carguen datos reales
+export const fetchProformasOnce = async (silent = false) => {
+  const ready = await ensureFirebaseReady();
+  if (!ready) {
+    if (!silent) callbacks.showToast(state.fbLastError || 'Sin conexión a Firebase.');
+    return false;
+  }
+  try {
+    if (!silent) setCloudStatus('syncing');
+    const snap = await withTimeout(
+      getDocs(getFirestorePathCollection('proformas')),
+      10000,
+      'Timeout al consultar la colección de proformas en Firestore'
+    );
+
+    const list = [];
+    snap.forEach((docSnap) => {
+      list.push(normalizeProformaRecord(docSnap.id, docSnap.data()));
+    });
+
+    state.proformasList = sortProformasList(list);
+    state.fbLastError = '';
+
+    if (list.length === 0) {
+      await checkLegacyProformasPath();
+    } else {
+      state.fbLegacyAppIdDetected = '';
+      state.fbLegacyCount = 0;
+    }
+
+    notifyProformasUpdated();
+    if (!silent) setCloudStatus('success');
+    return true;
+  } catch (err) {
+    console.error('[ProformaTech DB] Error en fetchProformasOnce:', err);
+    state.fbLastError = formatFirebaseErrorEs(err);
+    updateFirebaseDiagnosticUI();
+    setCloudStatus('error');
+    if (!silent) callbacks.showToast(state.fbLastError);
+    return false;
   }
 };
 
@@ -172,7 +342,7 @@ export const loadCompanyConfigOnce = async () => {
   try {
     const snap = await withTimeout(
       getDoc(getFirestorePathDoc('settings', 'company_config')),
-      7000,
+      8000,
       'Timeout al leer configuración en Firestore'
     );
     if (snap.exists()) {
@@ -195,7 +365,7 @@ export const loadCompanyConfigOnce = async () => {
             updatedAt: new Date().toISOString()
           })
         ),
-        7000,
+        8000,
         'Timeout al crear configuración inicial en Firestore'
       );
       callbacks.applyCompanyConfigToUI(false);
@@ -239,53 +409,19 @@ export const startRealtimeSyncListeners = () => {
     }
   );
 
-  // 2. Proformas (sincroniza Historial, Contratos, Clientes, Vista Previa y Dashboard)
+  // 2. Proformas en tiempo real
   const unsubProformas = onSnapshot(
     getFirestorePathCollection('proformas'),
     (snapshot) => {
       const list = [];
       snapshot.forEach((docSnap) => {
-        const d = docSnap.data();
-        let parsedItems = d.items;
-        if (typeof parsedItems === 'string') {
-          try {
-            parsedItems = JSON.parse(parsedItems);
-          } catch (_) {
-            parsedItems = [];
-          }
-        }
-        list.push({
-          ...d,
-          id: docSnap.id,
-          items: Array.isArray(parsedItems) ? parsedItems : []
-        });
+        list.push(normalizeProformaRecord(docSnap.id, docSnap.data()));
       });
 
-      state.proformasList = list.sort((a, b) => {
-        const diff = new Date(b.date || 0) - new Date(a.date || 0);
-        if (diff !== 0) return diff;
-        return String(b.profNumber || '').localeCompare(String(a.profNumber || ''));
-      });
-
+      state.proformasList = sortProformasList(list);
       state.fbLastError = '';
       setCloudStatus('success');
-
-      const inputProf = document.getElementById('f_profNumber');
-      if (
-        inputProf &&
-        (!inputProf.value ||
-          inputProf.value === '...' ||
-          (!state.currentEditId && !state.draftRestored && inputProf.dataset.autoAssigned === '1'))
-      ) {
-        inputProf.value = computeNextProfNumber();
-        inputProf.dataset.autoAssigned = '1';
-      }
-
-      callbacks.renderHistoryTable();
-      callbacks.updateClientDatalists();
-      callbacks.renderContractTable();
-      callbacks.updatePreview();
-      refreshOpenDashboard();
+      notifyProformasUpdated();
     },
     (err) => {
       console.error('[ProformaTech DB] Error en suscripción de proformas:', err);
@@ -374,12 +510,11 @@ export const initFirebaseEngine = async (overrideConfig = null) => {
 
       if (txt) txt.innerText = `Sincronizando datos de ${state.fbProjectId}...`;
 
-      // Arranca los listeners inmediatamente para que las proformas carguen sin bloqueos
       startRealtimeSyncListeners();
-      await loadCompanyConfigOnce();
+      await Promise.allSettled([loadCompanyConfigOnce(), fetchProformasOnce(true)]);
       updateFirebaseDiagnosticUI();
-      setCloudStatus('success');
-      return true;
+      setCloudStatus(state.fbLastError ? 'error' : 'success');
+      return !state.fbLastError;
     } catch (err) {
       console.error('[ProformaTech DB] Error al inicializar Firebase:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
@@ -395,7 +530,6 @@ export const initFirebaseEngine = async (overrideConfig = null) => {
   return initPromiseInFlight;
 };
 
-// Reconecta automáticamente si la sesión aún no estaba lista al guardar
 export const ensureFirebaseReady = async () => {
   if (state.fbUser && state.fbDb) return true;
   return initFirebaseEngine();
@@ -404,38 +538,59 @@ export const ensureFirebaseReady = async () => {
 export const saveCompanyConfigDoc = async (configObj) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await setDoc(getFirestorePathDoc('settings', 'company_config'), sanitizeForFirestore(configObj));
+  await withTimeout(
+    setDoc(getFirestorePathDoc('settings', 'company_config'), sanitizeForFirestore(configObj)),
+    10000,
+    'Timeout al guardar configuración en Firestore'
+  );
 };
 
 export const saveProformaDoc = async (docId, dataObj) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await setDoc(getFirestorePathDoc('proformas', docId), sanitizeForFirestore(dataObj));
+  const cleanPayload = sanitizeForFirestore(dataObj);
+  await withTimeout(
+    setDoc(getFirestorePathDoc('proformas', docId), cleanPayload),
+    12000,
+    'Timeout al escribir la proforma en Firestore. Revisa tu conexión o Reglas de Firestore.'
+  );
+  // Actualización inmediata en memoria para reflejarse al instante en BD Proformas y Contratos
+  upsertProformaInLocalState(cleanPayload);
 };
 
 export const updateProformaStatusDoc = async (docId, newStatus) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await updateDoc(getFirestorePathDoc('proformas', docId), {
-    status: newStatus,
-    updatedAt: new Date().toISOString()
-  });
+  const updatedAt = new Date().toISOString();
+  await withTimeout(
+    updateDoc(getFirestorePathDoc('proformas', docId), { status: newStatus, updatedAt }),
+    10000,
+    'Timeout al actualizar el estado en Firestore'
+  );
+  const existing = state.proformasList.find((p) => p.id === docId);
+  if (existing) {
+    upsertProformaInLocalState({ ...existing, status: newStatus, updatedAt });
+  }
 };
 
 export const saveProformaImages = async (proformaId, imagesArray = []) => {
   if (!state.fbUser || !state.fbDb || !proformaId) return;
   const imgsCol = getProformaImagesCollection(proformaId);
 
-  const existingSnap = await getDocs(imgsCol);
+  const existingSnap = await withTimeout(getDocs(imgsCol), 10000, 'Timeout leyendo fotos existentes');
   const validList = Array.isArray(imagesArray) ? imagesArray.filter(Boolean) : [];
   const keepIds = new Set(validList.map((_, idx) => `img_${idx}`));
 
   for (let i = 0; i < validList.length; i++) {
-    await setDoc(doc(imgsCol, `img_${i}`), {
-      index: i,
-      dataUrl: validList[i],
-      updatedAt: new Date().toISOString()
-    });
+    await withTimeout(
+      setDoc(doc(imgsCol, `img_${i}`), {
+        index: i,
+        dataUrl: validList[i],
+        updatedAt: new Date().toISOString()
+      }),
+      12000,
+      `Timeout subiendo imagen ${i + 1}`
+    );
   }
 
   for (const oldDoc of existingSnap.docs) {
@@ -448,7 +603,11 @@ export const saveProformaImages = async (proformaId, imagesArray = []) => {
 export const loadProformaImages = async (proformaId) => {
   if (!state.fbUser || !state.fbDb || !proformaId) return [];
   try {
-    const snap = await getDocs(getProformaImagesCollection(proformaId));
+    const snap = await withTimeout(
+      getDocs(getProformaImagesCollection(proformaId)),
+      10000,
+      'Timeout cargando fotos de proforma'
+    );
     const rows = [];
     snap.forEach((docSnap) => {
       const d = docSnap.data();
@@ -475,28 +634,75 @@ export const deleteProformaDoc = async (docId) => {
   } catch (err) {
     console.warn('[ProformaTech DB] No se pudieron limpiar fotos asociadas:', err);
   }
-  await deleteDoc(getFirestorePathDoc('proformas', docId));
+  await withTimeout(
+    deleteDoc(getFirestorePathDoc('proformas', docId)),
+    10000,
+    'Timeout al eliminar proforma en Firestore'
+  );
+  removeProformaFromLocalState(docId);
 };
 
 export const saveCatalogProductDoc = async (prodId, dataObj) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await setDoc(getFirestorePathDoc('products', prodId), sanitizeForFirestore(dataObj));
+  await withTimeout(
+    setDoc(getFirestorePathDoc('products', prodId), sanitizeForFirestore(dataObj)),
+    10000,
+    'Timeout al guardar producto en Firestore'
+  );
 };
 
 export const deleteCatalogProductDoc = async (prodId) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await deleteDoc(getFirestorePathDoc('products', prodId));
+  await withTimeout(
+    deleteDoc(getFirestorePathDoc('products', prodId)),
+    10000,
+    'Timeout al eliminar producto en Firestore'
+  );
+};
+
+// Prueba real de escritura/lectura/borrado en Firestore desde BD Proformas
+export const testFirebaseWriteRead = async () => {
+  try {
+    setCloudStatus('syncing');
+    const ready = await ensureFirebaseReady();
+    if (!ready) {
+      callbacks.showToast(state.fbLastError || 'No se pudo conectar con Firebase.');
+      return false;
+    }
+    const probeRef = getFirestorePathDoc('diagnostics', 'healthcheck_probe');
+    await withTimeout(
+      setDoc(probeRef, { ok: true, uid: state.fbUser.uid, checkedAt: new Date().toISOString() }),
+      8000,
+      'Timeout al escribir prueba en Firestore'
+    );
+    await withTimeout(getDoc(probeRef), 8000, 'Timeout al leer prueba en Firestore');
+    await withTimeout(deleteDoc(probeRef), 8000, 'Timeout al limpiar prueba en Firestore');
+
+    state.fbLastError = '';
+    await fetchProformasOnce(true);
+    setCloudStatus('success');
+    updateFirebaseDiagnosticUI();
+    callbacks.showToast(`¡Prueba OK! Lectura y escritura activas en "${state.fbProjectId}" (${state.proformasList.length} proformas).`);
+    return true;
+  } catch (err) {
+    console.error('[ProformaTech DB] Falló prueba de escritura/lectura:', err);
+    state.fbLastError = formatFirebaseErrorEs(err);
+    setCloudStatus('error');
+    updateFirebaseDiagnosticUI();
+    callbacks.showToast(state.fbLastError);
+    return false;
+  }
 };
 
 export const retryFirebaseConnection = async () => {
   callbacks.showToast(`Reintentando conexión con ${state.fbProjectId}...`);
   const ok = await initFirebaseEngine();
   if (ok) {
-    callbacks.showToast(`¡Conectado correctamente a ${state.fbProjectId}!`);
+    callbacks.showToast(`¡Conectado correctamente a ${state.fbProjectId}! (${state.proformasList.length} proformas)`);
   } else {
-    callbacks.showToast(state.fbLastError || 'Aún sin conexión. Revisa el diagnóstico.');
+    callbacks.showToast(state.fbLastError || 'Aún sin conexión. Revisa el aviso amarillo.');
   }
 };
 

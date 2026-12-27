@@ -12,7 +12,12 @@ import {
   initGlobalMenuListener
 } from './ui/notifications.js';
 
-import { retryFirebaseConnection, copyRecommendedRules } from './services/firebaseService.js';
+import {
+  retryFirebaseConnection,
+  copyRecommendedRules,
+  testFirebaseWriteRead,
+  migrateLegacyProformas
+} from './services/firebaseService.js';
 import {
   backupDatabase,
   exportBackupAndRestoreUI,
@@ -78,7 +83,8 @@ import {
   renderHistoryTable,
   loadProforma,
   deleteProformaRecord,
-  changeProformaStatus
+  changeProformaStatus,
+  forceReloadProformas
 } from './modules/historyModal.js';
 import {
   openCatalogModal,
@@ -106,10 +112,8 @@ import {
 } from './modules/profitModal.js';
 import { sendWhatsApp, sendContractWhatsApp } from './modules/whatsappService.js';
 
-// 1. Montar toda la interfaz modular en #app
 mountAppUI();
 
-// 2. Conectar callbacks internos entre servicios y módulos
 Object.assign(callbacks, {
   refreshIcons,
   showToast,
@@ -125,28 +129,23 @@ Object.assign(callbacks, {
   renderDashboard
 });
 
-// 3. Exponer manejadores globales para los eventos de las plantillas HTML
 Object.assign(window, {
-  // Seguridad y precarga
   verifyAppPassword,
   togglePasswordVisibility,
   lockAppSession,
 
-  // Notificaciones y menú
   showToast,
   closeConfirmModal,
   openWipModal,
   closeWipModal,
   toggleMenu,
 
-  // Motor gráfico y PDF
   updatePreview,
   resetLayoutDefaults,
   generatePDF,
   previewContract,
   downloadContract,
 
-  // Formulario principal
   setMode,
   moveItemUp,
   moveItemDown,
@@ -157,38 +156,34 @@ Object.assign(window, {
   saveProforma,
   clearForm,
 
-  // Autocompletado de productos
   openProductAutocomplete,
   handleProductAutocompleteKey,
 
-  // Clientes y API DNI/RUC
   handleClientAutoFill,
   searchDocument,
 
-  // WhatsApp
   sendWhatsApp,
   sendContractWhatsApp,
 
-  // Historial BD Proformas
   openHistory,
   closeHistory,
   renderHistoryTable,
   loadProforma,
   deleteProformaRecord,
   changeProformaStatus,
+  forceReloadProformas,
+  testFirebaseWriteRead,
+  migrateLegacyProformas,
 
-  // Contratos
   openContractModal,
   closeContractModal,
 
-  // Catálogo
   openCatalogModal,
   closeCatalogModal,
   addCatalogItem,
   deleteCatalogItem,
   syncCatalogFromProformas,
 
-  // Dashboard Financiero Multinivel
   openProfitModal,
   closeProfitModal,
   setDashPreset,
@@ -197,7 +192,6 @@ Object.assign(window, {
   exportDashCSV,
   openProformaFromDash,
 
-  // Configuración Empresarial, Favicon y Firebase
   openSettingsModal,
   closeSettingsModal,
   switchSettingsTab,
@@ -212,13 +206,11 @@ Object.assign(window, {
   retryFirebaseConnection,
   copyRecommendedRules,
 
-  // Backups
   backupDatabase,
   exportBackupAndRestoreUI,
   handleImportBackupFile
 });
 
-// 4. Registrar listeners globales y arrancar el sistema
 initGlobalMenuListener();
 initFormListeners();
 initProductAutocomplete();

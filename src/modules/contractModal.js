@@ -1,9 +1,13 @@
+import { fetchProformasOnce } from '../services/firebaseService.js';
 import { cleanProformaCode } from '../config/constants.js';
 import { state, callbacks } from '../config/state.js';
 import { getProformaExactTotal } from '../canvas/proformaEngine.js';
 import { previewContract } from '../canvas/contractEngine.js';
 
 export const openContractModal = () => {
+  /* CONTRACT_SYNC_HOOK */
+  fetchProformasOnce(true).then(() => { renderContractTable(); });
+
   document.getElementById('contractPreviewBox')?.classList.add('hidden');
   renderContractTable();
   document.getElementById('contractModal')?.classList.remove('hidden');

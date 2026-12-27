@@ -16,7 +16,6 @@ export const closeCatalogModal = () => {
   document.getElementById('catalogModal')?.classList.add('hidden');
 };
 
-// Compatibilidad segura con referencias previas
 export const updateDatalist = () => {};
 
 export const renderCatalogTable = () => {

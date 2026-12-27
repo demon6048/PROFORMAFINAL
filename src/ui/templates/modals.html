@@ -564,3 +564,35 @@
             <button onclick="window.closeCatalogModal()" class="p-2 text-slate-400 hover:text-red-500"><i data-lucide="x" class="w-6 h-6"></i></button>
         </div>
         <div class="p-5 bg-white border-b border-slate-
+
+<!-- MODAL HISTORIAL BD PROFORMAS -->
+<div id="historyModal" class="hidden fixed inset-0 bg-brand-dark/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-6xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
+        <div class="px-6 py-4 border-b border-slate-200 flex flex-col md:flex-row justify-between items-center bg-slate-50 gap-4">
+            <h2 class="text-xl font-black text-brand-dark flex items-center gap-2 uppercase"><i data-lucide="database" class="w-5 h-5 text-brand-accent"></i> Base de Datos de Proformas</h2>
+            <div class="flex items-center gap-3">
+                <input type="text" id="searchHistory" oninput="window.renderHistoryTable()" placeholder="Buscar cliente o N°..." class="w-64 px-3 py-2 border rounded-lg text-sm">
+                <button onclick="window.closeHistory()" class="p-2 text-slate-400 hover:text-red-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div id="historyDbStatusBar" class="mb-4"></div>
+            <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-100 text-slate-500 text-[10px] uppercase font-black">
+                        <tr>
+                            <th class="py-3 px-4">Fecha</th>
+                            <th class="py-3 px-4">Proforma</th>
+                            <th class="py-3 px-4">Cliente</th>
+                            <th class="py-3 px-4 text-right">Venta</th>
+                            <th class="py-3 px-4 text-center">Estado</th>
+                            <th class="py-3 px-4 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dbTableBody" class="text-sm divide-y divide-slate-50"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+

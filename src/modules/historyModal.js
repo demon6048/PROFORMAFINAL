@@ -2,8 +2,11 @@ import { cleanProformaCode } from '../config/constants.js';
 import { state, callbacks } from '../config/state.js';
 import {
   deleteProformaDoc,
+  fetchProformasOnce,
   getFirebaseDebugInfo,
   loadProformaImages,
+  migrateLegacyProformas,
+  testFirebaseWriteRead,
   updateProformaStatusDoc,
   setCloudStatus
 } from '../services/firebaseService.js';
@@ -33,31 +36,53 @@ const renderHistoryDbStatusBar = () => {
        </div>`
     : '';
 
+  const legacyBlock =
+    info.legacyCount > 0
+      ? `<div class="mt-2.5 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+           <span class="font-semibold">Se encontraron <b>${info.legacyCount} proforma(s)</b> guardadas en una ruta anterior (${info.legacyAppId}).</span>
+           <button onclick="window.migrateLegacyProformas()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shrink-0 transition-colors">
+             Recuperar Ahora
+           </button>
+         </div>`
+      : '';
+
   bar.innerHTML = `
     <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2">
           ${statusPill}
           <span class="font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">Proyecto: ${info.projectId}</span>
-          <span class="font-mono text-[11px] text-slate-500 hidden md:inline">Ruta: ${info.proformasPath}</span>
+          <span class="font-mono text-[11px] text-slate-500 hidden lg:inline">Ruta: ${info.proformasPath}</span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="font-mono font-bold text-cyan-800 bg-cyan-50 px-2.5 py-1 rounded-lg border border-cyan-200">Proformas: ${info.proformasCount}</span>
           <span class="font-mono font-bold text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">Catálogo: ${info.catalogCount}</span>
-          <button onclick="window.retryFirebaseConnection()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1 transition-colors" title="Refrescar conexión con Firebase">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reconectar
+          <button onclick="window.forceReloadProformas()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1 transition-colors" title="Consultar nuevamente Firebase">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Recargar BD
+          </button>
+          <button onclick="window.testFirebaseWriteRead()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] inline-flex items-center gap-1 transition-colors" title="Probar permisos de lectura y escritura en Firestore">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Probar BD
           </button>
         </div>
       </div>
       ${errorBlock}
+      ${legacyBlock}
     </div>
   `;
 };
 
-export const openHistory = () => {
+export const forceReloadProformas = async () => {
+  await fetchProformasOnce(false);
+  renderHistoryTable();
+};
+
+export const openHistory = async () => {
   renderHistoryTable();
   document.getElementById('historyModal')?.classList.remove('hidden');
   callbacks.refreshIcons();
+  // Consulta fresca a Firestore al abrir el modal para asegurar datos reales
+  await fetchProformasOnce(true);
+  renderHistoryTable();
 };
 
 export const closeHistory = () => {
@@ -74,7 +99,11 @@ export const changeProformaStatus = async (id, newStatus) => {
       if (stEl) stEl.value = newStatus;
     }
     setCloudStatus('success');
-    callbacks.showToast(`Estado actualizado a "${newStatus}".`);
+    callbacks.showToast(
+      newStatus === 'Aprobado' || newStatus === 'Terminado'
+        ? `Estado actualizado a "${newStatus}". Ya disponible en Contratos y Dashboard.`
+        : `Estado actualizado a "${newStatus}".`
+    );
   } catch (err) {
     console.error('Error actualizando estado:', err);
     setCloudStatus('error');
@@ -103,7 +132,7 @@ export const renderHistoryTable = () => {
   if (filtered.length === 0) {
     const msg = state.fbLastError
       ? 'No se pudieron leer las proformas por un error de conexión. Revisa el aviso amarillo arriba.'
-      : 'No se encontraron proformas registradas en esta base de datos Firebase.';
+      : 'No se encontraron proformas registradas en esta base de datos Firebase. Pulsa "Probar BD" arriba para verificar permisos.';
     tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500 font-semibold">${msg}</td></tr>`;
     callbacks.refreshIcons();
     return;
@@ -215,7 +244,10 @@ export const loadProforma = async (id) => {
   await loadImagesIntoState(savedImages);
   setCloudStatus('success');
 
-  saveAutoDraft(true);
+  try {
+    await saveAutoDraft(true);
+  } catch (_) {}
+
   callbacks.showToast(
     savedImages.length > 0
       ? `Proforma ${codeLabel} cargada con ${savedImages.length} foto(s).`
@@ -242,3 +274,5 @@ export const deleteProformaRecord = (id, labelNum) => {
     }
   );
 };
+
+export { migrateLegacyProformas, testFirebaseWriteRead };
