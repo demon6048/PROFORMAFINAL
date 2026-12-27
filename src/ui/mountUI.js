@@ -21,7 +21,6 @@ export const mountAppUI = () => {
     </main>
   `;
 
-  // BD Proformas en contenedor independiente
   appRoot.querySelectorAll('#historyModal').forEach((el) => el.remove());
   let historyHost = document.getElementById('historyModalHost');
   if (!historyHost) {
@@ -31,7 +30,6 @@ export const mountAppUI = () => {
   }
   historyHost.innerHTML = historyModalHtml;
 
-  // Catálogo en contenedor independiente fuera de modals.html
   appRoot.querySelectorAll('#catalogModal').forEach((el) => el.remove());
   let catalogHost = document.getElementById('catalogModalHost');
   if (!catalogHost) {
@@ -41,7 +39,6 @@ export const mountAppUI = () => {
   }
   catalogHost.innerHTML = catalogModalHtml;
 
-  // Dashboard en contenedor independiente
   appRoot.querySelectorAll('#profitModal').forEach((el) => el.remove());
   let dashHost = document.getElementById('dashboardModalHost');
   if (!dashHost) {

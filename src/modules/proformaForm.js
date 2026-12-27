@@ -12,9 +12,10 @@ import {
 } from '../services/firebaseService.js';
 import {
   restoreAutoDraft,
-  saveAutoDraft,
   clearAutoDraft,
-  startAutoSaveLoop
+  startAutoSaveLoop,
+  markCurrentProformaAsSaved,
+  computeImagesHash
 } from '../services/draftService.js';
 import { getCalculatedTotals, updatePreview } from '../canvas/proformaEngine.js';
 import { applyCompanyConfigToUI } from './assetsManager.js';
@@ -54,7 +55,7 @@ const compressEvidenceImage = (file, maxDim = 1100, quality = 0.78) =>
     reader.readAsDataURL(file);
   });
 
-// Guarda únicamente los ítems (productos) en la colección "products" para autorrelleno
+// Guarda los productos nuevos/actualizados de la proforma en la colección "products" de Firebase
 const syncItemsToCatalog = async (itemsList) => {
   if (!state.fbUser || !state.fbDb || !Array.isArray(itemsList)) {
     return { added: 0, updated: 0 };
@@ -63,7 +64,7 @@ const syncItemsToCatalog = async (itemsList) => {
   const uniqueMap = new Map();
   itemsList.forEach((item) => {
     const desc = String(item.desc || '').trim().toUpperCase();
-    if (!desc || desc === '-') return;
+    if (!desc || desc === '-' || desc.length < 2) return;
     uniqueMap.set(desc, {
       desc,
       cost: parseFloat(item.cost) || 0,
@@ -74,11 +75,10 @@ const syncItemsToCatalog = async (itemsList) => {
   let added = 0;
   let updated = 0;
   let idx = 0;
+  const rawDocs = Array.isArray(state.rawProductsDocs) ? state.rawProductsDocs : [];
 
   for (const [desc, entry] of uniqueMap.entries()) {
-    const existing = state.productCatalog.find(
-      (p) => (p.desc || '').trim().toUpperCase() === desc
-    );
+    const existing = rawDocs.find((p) => (p.desc || '').trim().toUpperCase() === desc);
 
     if (!existing) {
       const newId = `PROD_${Date.now()}_${idx++}`;
@@ -94,12 +94,13 @@ const syncItemsToCatalog = async (itemsList) => {
     } else {
       const nextCost = entry.cost > 0 ? entry.cost : existing.cost || 0;
       const nextPrice = entry.price > 0 ? entry.price : existing.price || 0;
-      if (nextCost !== (existing.cost || 0) || nextPrice !== (existing.price || 0)) {
+      if (existing.deleted || nextCost !== (existing.cost || 0) || nextPrice !== (existing.price || 0)) {
         await saveCatalogProductDoc(existing.id, {
           id: existing.id,
           desc,
           cost: nextCost,
           price: nextPrice,
+          createdAt: existing.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
         });
         updated++;
@@ -110,11 +111,71 @@ const syncItemsToCatalog = async (itemsList) => {
   return { added, updated };
 };
 
+// Deja el formulario completamente en blanco como "Nueva Proforma"
+const resetFormFieldsToBlank = () => {
+  const c = state.companyConfig;
+  state.draftRestored = false;
+  state.currentEditId = null;
+
+  document
+    .querySelectorAll(
+      '#f_clientName, #f_clientDoc, #f_clientPhone, #f_clientAddress, #f_obsNotas, #f_generalDesc, #f_manualTotal, #f_manualCost'
+    )
+    .forEach((el) => {
+      el.value = '';
+    });
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  setVal('f_yape', c.walletDefaultNumber || '');
+  setVal('f_obsGarantia', c.defaultGarantia || '');
+  setVal('f_obsEntrega', c.defaultEntrega || '');
+  setVal('f_obsValidez', c.defaultValidez || '');
+  ['f_obsGarantia', 'f_obsEntrega', 'f_obsValidez', 'f_yape'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) delete el.dataset.userEdited;
+  });
+
+  setVal('f_status', 'Solo Proforma');
+  const igvEl = document.getElementById('cfg_igv');
+  if (igvEl) igvEl.checked = false;
+
+  const now = new Date();
+  setVal(
+    'f_date',
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  );
+
+  const pfEl = document.getElementById('f_profNumber');
+  if (pfEl) {
+    pfEl.value = computeNextProfNumber();
+    pfEl.dataset.autoAssigned = '1';
+  }
+
+  state.proformaImages = [];
+  state.proformaImageObjects = [];
+  renderProformaImagesUI();
+  state.items = [{ id: 1, qty: 1, desc: '', cost: 0, price: 0 }];
+
+  setMode('detalle');
+  renderItems();
+};
+
 export const initFormListeners = () => {
   ['f_obsGarantia', 'f_obsEntrega', 'f_obsValidez', 'f_yape'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => { el.dataset.userEdited = '1'; });
   });
+
+  const pfEl = document.getElementById('f_profNumber');
+  if (pfEl) {
+    pfEl.addEventListener('input', () => {
+      pfEl.dataset.autoAssigned = '0';
+    });
+  }
 
   const uploadInput = document.getElementById('image-upload-input');
   if (uploadInput) {
@@ -142,25 +203,13 @@ export const initFormListeners = () => {
   });
 };
 
+// Al entrar a la página SIEMPRE arranca en blanco (Nueva Proforma) + Autoguardado real cada 7s
 export const initDefaults = async () => {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const dateEl = document.getElementById('f_date');
-  if (dateEl) dateEl.value = `${yyyy}-${mm}-${dd}`;
-
   applyCompanyConfigToUI(false);
-  const restored = await restoreAutoDraft();
-  if (!restored) {
-    const pfEl = document.getElementById('f_profNumber');
-    if (pfEl && !pfEl.value) {
-      pfEl.value = computeNextProfNumber();
-      pfEl.dataset.autoAssigned = '1';
-    }
-    renderItems();
-  }
-  startAutoSaveLoop();
+  await restoreAutoDraft();
+  resetFormFieldsToBlank();
+  await clearAutoDraft();
+  startAutoSaveLoop(() => saveProforma(null, { isAutoSave: true }));
 };
 
 export const setMode = (mode) => {
@@ -283,6 +332,7 @@ export const loadImagesIntoState = async (base64List = []) => {
   if (!Array.isArray(base64List) || base64List.length === 0) {
     renderProformaImagesUI();
     updatePreview();
+    if (state.currentEditId) markCurrentProformaAsSaved();
     return;
   }
 
@@ -305,6 +355,7 @@ export const loadImagesIntoState = async (base64List = []) => {
 
   renderProformaImagesUI();
   updatePreview();
+  if (state.currentEditId) markCurrentProformaAsSaved();
 };
 
 export const removeImage = (index) => {
@@ -336,12 +387,26 @@ export const renderProformaImagesUI = () => {
   }
 };
 
-export const saveProforma = async (btn) => {
-  if (btn?.disabled) return;
+export const saveProforma = async (btn = null, options = {}) => {
+  const isAutoSave = Boolean(options?.isAutoSave);
+
+  if (btn?.disabled) return false;
+  if (state.isSavingProforma) {
+    if (isAutoSave) return false;
+    // Si el usuario pulsó Guardar justo durante un autoguardado, esperar brevemente
+    let waited = 0;
+    while (state.isSavingProforma && waited < 4000) {
+      await new Promise((r) => setTimeout(r, 150));
+      waited += 150;
+    }
+    if (state.isSavingProforma) return false;
+  }
+
+  state.isSavingProforma = true;
   const oTxt = btn ? btn.innerHTML : '';
 
   try {
-    if (btn) {
+    if (btn && !isAutoSave) {
       btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Guardando...';
       btn.disabled = true;
       callbacks.refreshIcons();
@@ -349,10 +414,12 @@ export const saveProforma = async (btn) => {
 
     const ready = await ensureFirebaseReady();
     if (!ready) {
-      callbacks.showToast(state.fbLastError || 'Sin conexión con Firebase. Abre BD Proformas para ver el diagnóstico.');
+      if (!isAutoSave) {
+        callbacks.showToast(state.fbLastError || 'Sin conexión con Firebase. Abre BD Proformas para ver el diagnóstico.');
+        if (btn) btn.innerHTML = '<i data-lucide="cloud-off" class="w-4 h-4"></i> Sin Red';
+      }
       setCloudStatus('error');
-      if (btn) btn.innerHTML = '<i data-lucide="cloud-off" class="w-4 h-4"></i> Sin Red';
-      return;
+      return false;
     }
 
     const totals = getCalculatedTotals();
@@ -364,7 +431,8 @@ export const saveProforma = async (btn) => {
     const currentTime24 = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const prefix = state.companyConfig.profPrefix || 'PF-';
 
-    const rawCode = document.getElementById('f_profNumber')?.value || computeNextProfNumber();
+    const pfEl = document.getElementById('f_profNumber');
+    const rawCode = pfEl?.value || computeNextProfNumber();
     const cleanCode = cleanProformaCode(rawCode, prefix) || computeNextProfNumber();
     const todayFallback = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
@@ -406,9 +474,13 @@ export const saveProforma = async (btn) => {
     setCloudStatus('syncing');
     await saveProformaDoc(docId, dataObj);
     state.currentEditId = docId;
+    if (pfEl) pfEl.dataset.autoAssigned = '0';
 
+    // Sube fotos solo si realmente cambiaron desde el último guardado (ahorra lecturas/escrituras)
     let imgWarn = false;
-    if (state.proformaImages.length > 0 || (existingRecord?.imagesCount || 0) > 0) {
+    const nextImgHash = computeImagesHash();
+    const imagesChanged = nextImgHash !== state.lastSavedImagesHash;
+    if (imagesChanged && (state.proformaImages.length > 0 || (existingRecord?.imagesCount || 0) > 0)) {
       try {
         await saveProformaImages(docId, state.proformaImages);
       } catch (imgErr) {
@@ -417,6 +489,7 @@ export const saveProforma = async (btn) => {
       }
     }
 
+    // Sincroniza productos de la proforma con la colección "products" del Catálogo
     let added = 0;
     let updated = 0;
     try {
@@ -427,34 +500,39 @@ export const saveProforma = async (btn) => {
       console.error('[ProformaTech DB] Aviso sincronizando productos:', catErr);
     }
 
-    try {
-      await saveAutoDraft(true);
-    } catch (_) {}
-
+    markCurrentProformaAsSaved();
     setCloudStatus('success');
-    if (btn) btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Guardado!';
 
-    const extras = [];
-    if (state.proformaImages.length > 0 && !imgWarn) extras.push(`${state.proformaImages.length} foto(s)`);
-    if (added > 0) extras.push(`${added} prod. en Catálogo`);
-    if (updated > 0) extras.push(`${updated} actualizado(s)`);
-    if (imgWarn) extras.push('aviso en fotos');
+    if (!isAutoSave) {
+      if (btn) btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Guardado!';
+      const extras = [];
+      if (state.proformaImages.length > 0 && !imgWarn) extras.push(`${state.proformaImages.length} foto(s)`);
+      if (added > 0) extras.push(`${added} prod. en Catálogo`);
+      if (updated > 0) extras.push(`${updated} actualizado(s)`);
+      if (imgWarn) extras.push('aviso en fotos');
 
-    callbacks.showToast(
-      extras.length > 0
-        ? `Proforma ${prefix}${cleanCode} guardada (${extras.join(' • ')}).`
-        : `Proforma ${prefix}${cleanCode} guardada en BD Proformas.`
-    );
+      callbacks.showToast(
+        extras.length > 0
+          ? `Proforma ${prefix}${cleanCode} guardada (${extras.join(' • ')}).`
+          : `Proforma ${prefix}${cleanCode} guardada en BD Proformas.`
+      );
+    }
+
+    return true;
   } catch (e) {
     console.error('[ProformaTech DB] Error guardando proforma:', e);
     const niceErr = formatFirebaseErrorEs(e);
     state.fbLastError = niceErr;
     updateFirebaseDiagnosticUI();
-    callbacks.showToast(niceErr);
     setCloudStatus('error');
-    if (btn) btn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i> Error';
+    if (!isAutoSave) {
+      callbacks.showToast(niceErr);
+      if (btn) btn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i> Error';
+    }
+    return false;
   } finally {
-    if (btn) {
+    state.isSavingProforma = false;
+    if (btn && !isAutoSave) {
       setTimeout(() => {
         btn.innerHTML = oTxt;
         btn.disabled = false;
@@ -466,44 +544,8 @@ export const saveProforma = async (btn) => {
 
 export const clearForm = () => {
   askConfirm('Nueva Proforma', '¿Deseas limpiar el formulario actual para crear una nueva proforma?', async () => {
-    const c = state.companyConfig;
-    state.draftRestored = false;
-    document
-      .querySelectorAll(
-        '#f_clientName, #f_clientDoc, #f_clientPhone, #f_clientAddress, #f_obsNotas, #f_generalDesc, #f_manualTotal, #f_manualCost'
-      )
-      .forEach((el) => {
-        el.value = '';
-      });
-    document.getElementById('f_yape').value = c.walletDefaultNumber || '';
-    document.getElementById('f_obsGarantia').value = c.defaultGarantia || '';
-    document.getElementById('f_obsEntrega').value = c.defaultEntrega || '';
-    document.getElementById('f_obsValidez').value = c.defaultValidez || '';
-    ['f_obsGarantia', 'f_obsEntrega', 'f_obsValidez', 'f_yape'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) delete el.dataset.userEdited;
-    });
-
-    document.getElementById('f_status').value = 'Solo Proforma';
-    document.getElementById('cfg_igv').checked = false;
-    state.currentEditId = null;
-    state.proformaImages = [];
-    state.proformaImageObjects = [];
-    renderProformaImagesUI();
-    state.items = [{ id: 1, qty: 1, desc: '', cost: 0, price: 0 }];
-
-    const pfEl = document.getElementById('f_profNumber');
-    pfEl.value = computeNextProfNumber();
-    pfEl.dataset.autoAssigned = '1';
-
-    const now = new Date();
-    document.getElementById('f_date').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-    setMode('detalle');
-    renderItems();
-    try {
-      await clearAutoDraft();
-    } catch (_) {}
+    resetFormFieldsToBlank();
+    await clearAutoDraft();
     callbacks.showToast('Formulario listo para nueva proforma.');
   });
 };

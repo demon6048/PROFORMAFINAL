@@ -1,165 +1,181 @@
 import { state } from '../config/state.js';
 import { updatePreview } from '../canvas/proformaEngine.js';
 
-let menuEl = null;
+let dropdownEl = null;
 let activeItemId = null;
 let activeInputEl = null;
 let currentMatches = [];
-let selectedIndex = -1;
+let highlightedIndex = -1;
 
-const ensureMenuElement = () => {
-  if (menuEl) return menuEl;
-  menuEl = document.createElement('div');
-  menuEl.id = 'productAutocompleteMenu';
-  menuEl.className =
-    'hidden fixed z-[90] bg-white border border-cyan-300 rounded-xl shadow-2xl overflow-y-auto max-h-64 divide-y divide-slate-100';
-  document.body.appendChild(menuEl);
-  return menuEl;
+const normalizeSearchText = (str) =>
+  String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .trim();
+
+const escHtml = (v) =>
+  String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const ensureDropdown = () => {
+  if (dropdownEl && document.body.contains(dropdownEl)) return dropdownEl;
+  dropdownEl = document.createElement('div');
+  dropdownEl.id = 'productAutocompleteDropdown';
+  dropdownEl.className =
+    'hidden fixed z-[9999] bg-white border border-slate-200 rounded-xl shadow-2xl overflow-y-auto max-h-64 divide-y divide-slate-100';
+  document.body.appendChild(dropdownEl);
+  return dropdownEl;
 };
 
-export const closeProductAutocomplete = () => {
-  if (menuEl) menuEl.classList.add('hidden');
-  activeItemId = null;
-  activeInputEl = null;
-  currentMatches = [];
-  selectedIndex = -1;
-};
-
-const positionMenu = () => {
-  if (!menuEl || !activeInputEl) return;
+const positionDropdown = () => {
+  if (!dropdownEl || !activeInputEl || dropdownEl.classList.contains('hidden')) return;
   const rect = activeInputEl.getBoundingClientRect();
+  const minW = Math.max(rect.width, 310);
+  const maxLeft = Math.max(8, window.innerWidth - minW - 12);
+  dropdownEl.style.left = `${Math.min(rect.left, maxLeft)}px`;
+  dropdownEl.style.width = `${minW}px`;
+
   const spaceBelow = window.innerHeight - rect.bottom;
-  const menuW = Math.max(rect.width, 320);
-
-  menuEl.style.width = `${Math.min(menuW, window.innerWidth - 24)}px`;
-  menuEl.style.left = `${Math.min(rect.left, window.innerWidth - menuW - 12)}px`;
-
-  if (spaceBelow < 220 && rect.top > 240) {
-    menuEl.style.top = 'auto';
-    menuEl.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+  if (spaceBelow < 180 && rect.top > 200) {
+    dropdownEl.style.top = 'auto';
+    dropdownEl.style.bottom = `${window.innerHeight - rect.top + 4}px`;
   } else {
-    menuEl.style.bottom = 'auto';
-    menuEl.style.top = `${rect.bottom + 4}px`;
+    dropdownEl.style.bottom = 'auto';
+    dropdownEl.style.top = `${rect.bottom + 4}px`;
   }
 };
 
-const selectMatch = (prod) => {
+export const closeProductAutocomplete = () => {
+  if (dropdownEl) dropdownEl.classList.add('hidden');
+  currentMatches = [];
+  highlightedIndex = -1;
+};
+
+const selectProductMatch = (prod) => {
   if (!prod || activeItemId === null) return;
   const item = state.items.find((i) => i.id === activeItemId);
-  if (!item) return;
+  if (item) {
+    item.desc = prod.desc;
+    item.cost = parseFloat(prod.cost) || 0;
+    item.price = parseFloat(prod.price) || 0;
+  }
 
-  item.desc = (prod.desc || '').toUpperCase();
-  item.cost = parseFloat(prod.cost) || 0;
-  item.price = parseFloat(prod.price) || 0;
-
-  const dEl = document.getElementById(`desc_${activeItemId}`);
-  const cEl = document.getElementById(`cost_${activeItemId}`);
-  const pEl = document.getElementById(`price_${activeItemId}`);
-
-  if (dEl) dEl.value = item.desc;
-  if (cEl) cEl.value = item.cost || '';
-  if (pEl) pEl.value = item.price || '';
+  const descEl = document.getElementById(`desc_${activeItemId}`);
+  const costEl = document.getElementById(`cost_${activeItemId}`);
+  const priceEl = document.getElementById(`price_${activeItemId}`);
+  if (descEl) descEl.value = prod.desc;
+  if (costEl) costEl.value = prod.cost || '';
+  if (priceEl) priceEl.value = prod.price || '';
 
   closeProductAutocomplete();
   updatePreview();
 };
 
-const renderMenu = () => {
-  const menu = ensureMenuElement();
+const renderDropdownItems = () => {
+  const box = ensureDropdown();
   const sym = state.companyConfig?.currencySymbol || 'S/';
 
   if (currentMatches.length === 0) {
-    menu.classList.add('hidden');
-    return;
-  }
-
-  menu.innerHTML = '';
-  currentMatches.forEach((prod, idx) => {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = `w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
-      idx === selectedIndex ? 'bg-blue-50 text-brand-corp' : 'hover:bg-slate-50 text-slate-800'
-    }`;
-
-    row.innerHTML = `
-      <span class="text-xs font-bold leading-snug line-clamp-2 flex-1">${prod.desc}</span>
-      <span class="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
-        <span class="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200 font-bold" title="Costo">
-          ${sym} ${(prod.cost || 0).toFixed(2)}
-        </span>
-        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold" title="P. Venta">
-          ${sym} ${(prod.price || 0).toFixed(2)}
-        </span>
-      </span>
-    `;
-
-    row.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      selectMatch(prod);
-    });
-
-    menu.appendChild(row);
-  });
-
-  positionMenu();
-  menu.classList.remove('hidden');
-};
-
-export const openProductAutocomplete = (itemId, inputEl) => {
-  if (!state.productCatalog || state.productCatalog.length === 0) {
     closeProductAutocomplete();
     return;
   }
 
+  box.innerHTML = currentMatches
+    .map((p, idx) => {
+      const isHi = idx === highlightedIndex;
+      const rowBg = isHi ? 'bg-cyan-50 text-brand-corp' : 'bg-white hover:bg-slate-50 text-slate-800';
+      return `
+        <button type="button" data-pidx="${idx}" class="w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${rowBg}">
+          <span class="text-xs font-bold truncate">${escHtml(p.desc)}</span>
+          <span class="shrink-0 flex items-center gap-1.5 font-mono text-[11px]">
+            <span class="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200 font-bold">${escHtml(sym)} ${(p.cost || 0).toFixed(2)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">${escHtml(sym)} ${(p.price || 0).toFixed(2)}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join('');
+
+  box.querySelectorAll('button[data-pidx]').forEach((btn) => {
+    btn.addEventListener('mousedown', (ev) => {
+      ev.preventDefault();
+      const idx = parseInt(btn.dataset.pidx, 10);
+      if (!Number.isNaN(idx) && currentMatches[idx]) {
+        selectProductMatch(currentMatches[idx]);
+      }
+    });
+  });
+
+  box.classList.remove('hidden');
+  positionDropdown();
+};
+
+export const openProductAutocomplete = (itemId, inputEl) => {
   activeItemId = itemId;
   activeInputEl = inputEl;
 
-  const query = (inputEl.value || '').trim().toUpperCase();
-  const terms = query.split(/\s+/).filter(Boolean);
+  const catalog = Array.isArray(state.productCatalog) ? state.productCatalog : [];
+  if (catalog.length === 0) {
+    closeProductAutocomplete();
+    return;
+  }
 
-  currentMatches = state.productCatalog
-    .filter((p) => {
-      if (terms.length === 0) return true;
-      const desc = (p.desc || '').toUpperCase();
-      return terms.every((t) => desc.includes(t));
-    })
-    .slice(0, 12);
+  const rawQuery = normalizeSearchText(inputEl?.value || '');
+  const tokens = rawQuery.split(/\s+/).filter(Boolean);
 
-  selectedIndex = currentMatches.length > 0 ? 0 : -1;
-  renderMenu();
+  if (tokens.length === 0) {
+    currentMatches = catalog.slice(0, 12);
+  } else {
+    currentMatches = catalog
+      .filter((p) => {
+        const target = normalizeSearchText(p.desc);
+        return tokens.every((t) => target.includes(t));
+      })
+      .sort((a, b) => {
+        const aStarts = normalizeSearchText(a.desc).startsWith(rawQuery) ? 0 : 1;
+        const bStarts = normalizeSearchText(b.desc).startsWith(rawQuery) ? 0 : 1;
+        if (aStarts !== bStarts) return aStarts - bStarts;
+        return a.desc.localeCompare(b.desc);
+      })
+      .slice(0, 15);
+  }
+
+  highlightedIndex = currentMatches.length > 0 ? 0 : -1;
+  renderDropdownItems();
 };
 
 export const handleProductAutocompleteKey = (event) => {
-  if (!menuEl || menuEl.classList.contains('hidden') || currentMatches.length === 0) return;
+  if (!dropdownEl || dropdownEl.classList.contains('hidden') || currentMatches.length === 0) return;
 
   if (event.key === 'ArrowDown') {
     event.preventDefault();
-    selectedIndex = (selectedIndex + 1) % currentMatches.length;
-    renderMenu();
+    highlightedIndex = (highlightedIndex + 1) % currentMatches.length;
+    renderDropdownItems();
   } else if (event.key === 'ArrowUp') {
     event.preventDefault();
-    selectedIndex = (selectedIndex - 1 + currentMatches.length) % currentMatches.length;
-    renderMenu();
-  } else if (event.key === 'Enter' && selectedIndex >= 0) {
-    event.preventDefault();
-    selectMatch(currentMatches[selectedIndex]);
-  } else if (event.key === 'Escape') {
+    highlightedIndex = (highlightedIndex - 1 + currentMatches.length) % currentMatches.length;
+    renderDropdownItems();
+  } else if (event.key === 'Enter') {
+    if (highlightedIndex >= 0 && currentMatches[highlightedIndex]) {
+      event.preventDefault();
+      selectProductMatch(currentMatches[highlightedIndex]);
+    }
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
     closeProductAutocomplete();
   }
 };
 
 export const initProductAutocomplete = () => {
-  document.addEventListener('click', (e) => {
-    if (
-      menuEl &&
-      !menuEl.classList.contains('hidden') &&
-      !menuEl.contains(e.target) &&
-      e.target !== activeInputEl
-    ) {
-      closeProductAutocomplete();
-    }
+  ensureDropdown();
+  document.addEventListener('click', (ev) => {
+    if (!dropdownEl || dropdownEl.classList.contains('hidden')) return;
+    if (ev.target === activeInputEl || dropdownEl.contains(ev.target)) return;
+    closeProductAutocomplete();
   });
-
-  window.addEventListener('resize', closeProductAutocomplete);
-  window.addEventListener('scroll', closeProductAutocomplete, true);
+  window.addEventListener('resize', positionDropdown);
+  window.addEventListener('scroll', positionDropdown, true);
 };

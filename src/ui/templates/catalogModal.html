@@ -1,4 +1,4 @@
-<!-- MODAL INDEPENDIENTE: CATÁLOGO DE PRODUCTOS Y SERVICIOS -->
+<!-- MODAL CATÁLOGO DE PRODUCTOS Y SERVICIOS (CONECTADO A FIREBASE) -->
 <div id="catalogModal" class="hidden fixed inset-0 bg-brand-dark/65 backdrop-blur-md z-[60] flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border border-slate-200">
         <!-- Cabecera -->
@@ -13,7 +13,7 @@
                             Catálogo de Productos y Servicios
                         </h2>
                         <p class="text-[11px] text-slate-500 font-medium">
-                            Solo productos para autorrellenar automáticamente descripción, costo y precio en cada proforma
+                            Conectado en vivo a tu Base de Datos (Productos + Proformas) para el autocompletado automático
                         </p>
                     </div>
                 </div>
@@ -35,7 +35,6 @@
 
         <!-- Cuerpo -->
         <div class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/90 space-y-4">
-            <!-- Barra de estado y diagnóstico en vivo de Catálogo -->
             <div id="catalogDbStatusBar"></div>
 
             <!-- Formulario para agregar o editar producto -->
@@ -45,7 +44,7 @@
                 <div id="cat_edit_banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                     <span class="flex items-center gap-1.5">
                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                        Editando producto existente. Modifica los campos y pulsa "Actualizar".
+                        Editando producto. Modifica los campos y pulsa "Actualizar".
                     </span>
                     <button type="button" onclick="window.cancelCatalogEdit()" class="px-2.5 py-1 rounded-md bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-bold transition-colors">
                         Cancelar
@@ -75,7 +74,7 @@
 
             <!-- Tabla de Productos -->
             <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
-                <table class="w-full text-left min-w-[680px]">
+                <table class="w-full text-left min-w-[700px]">
                     <thead class="bg-slate-100 text-slate-500 text-[10px] uppercase font-black tracking-wider border-b border-slate-200">
                         <tr>
                             <th class="py-3 px-4">Producto / Servicio</th>

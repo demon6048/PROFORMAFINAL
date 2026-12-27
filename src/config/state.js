@@ -1,6 +1,7 @@
 import { DEFAULT_COMPANY_CONFIG } from './constants.js';
 import { EMBEDDED_FIREBASE_CONFIG } from './firebaseConfig.js';
 
+// Estado global centralizado compartido entre todos los módulos
 export const state = {
   companyConfig: structuredClone(DEFAULT_COMPANY_CONFIG),
   draftCompanyAssets: { logoData: '', bgData: '', sigData: '', faviconData: '' },
@@ -8,6 +9,7 @@ export const state = {
   viewMode: 'detalle',
   currentEditId: null,
   proformasList: [],
+  rawProductsDocs: [],
   productCatalog: [],
   localClientsDB: [],
   proformaImages: [],
@@ -18,11 +20,16 @@ export const state = {
   sigImgObj: null,
   lastPreviewedContractId: null,
 
+  // Control de arranque y autoguardado real (cada 7s a BD Proformas)
   appDataInitialized: false,
   lastDraftHash: '',
+  lastSavedProformaHash: '',
+  lastSavedImagesHash: '',
+  isSavingProforma: false,
   draftRestored: false,
   autoSaveIntervalId: null,
 
+  // Estado Firebase
   fbApp: null,
   fbAuth: null,
   fbDb: null,
@@ -30,11 +37,16 @@ export const state = {
   fbProjectId: EMBEDDED_FIREBASE_CONFIG.projectId,
   fbAppId: EMBEDDED_FIREBASE_CONFIG.projectId || 'proformatech-enterprise',
   fbLastError: '',
-  fbLegacyAppIdDetected: '',
+  fbLegacySourceType: '',
+  fbLegacySourceLabel: '',
   fbLegacyCount: 0,
+  fbLegacyProductsSourceType: '',
+  fbLegacyProductsSourceLabel: '',
+  fbLegacyProductsCount: 0,
   fbUnsubscribers: []
 };
 
+// Registro de callbacks para evitar dependencias circulares entre servicios y UI
 export const callbacks = {
   refreshIcons: () => {},
   showToast: () => {},
@@ -47,5 +59,6 @@ export const callbacks = {
   renderContractTable: () => {},
   renderCatalogTable: () => {},
   updateDatalist: () => {},
-  renderDashboard: () => {}
+  renderDashboard: () => {},
+  triggerAutoSaveProforma: null
 };

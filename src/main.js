@@ -1,3 +1,8 @@
+import {
+  openClientAutocomplete,
+  handleClientAutocompleteKey,
+  initClientAutocomplete
+} from './modules/clientAutocomplete.js';
 import './styles/main.css';
 
 import { callbacks } from './config/state.js';
@@ -262,3 +267,21 @@ Object.assign(window, {
   exportDashCSV,
   openProformaFromDash
 });
+
+/* PASO3_CATALOG_CLIENT_AC_AUTOSAVE */
+Object.assign(window, {
+  openClientAutocomplete,
+  handleClientAutocompleteKey,
+  openCatalogModal,
+  closeCatalogModal,
+  renderCatalogTable,
+  addCatalogItem,
+  editCatalogItem,
+  cancelCatalogEdit,
+  deleteCatalogItem,
+  syncCatalogFromProformas,
+  forceReloadCatalog,
+  handleCatalogFormKey,
+  migrateLegacyProducts
+});
+initClientAutocomplete();

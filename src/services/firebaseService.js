@@ -62,7 +62,7 @@ const normalizeProformaRecord = (docId, raw) => {
   };
 };
 
-// Valida estrictamente que sea un producto y nunca una proforma
+// Valida estrictamente que un documento sea un producto y nunca una proforma
 const normalizeProductRecord = (docId, raw) => {
   if (!raw || typeof raw !== 'object') return null;
   if (raw.profNumber || raw.clientName || Array.isArray(raw.items)) return null;
@@ -78,9 +78,18 @@ const normalizeProductRecord = (docId, raw) => {
     desc: rawDesc.trim().toUpperCase(),
     cost: Number.isFinite(costVal) ? costVal : 0,
     price: Number.isFinite(priceVal) ? priceVal : 0,
+    deleted: Boolean(raw.deleted),
     createdAt: raw.createdAt || '',
     updatedAt: raw.updatedAt || ''
   };
+};
+
+const makeDerivedProductId = (desc) => {
+  let hash = 5381;
+  for (let i = 0; i < desc.length; i++) {
+    hash = ((hash << 5) + hash + desc.charCodeAt(i)) >>> 0;
+  }
+  return `BD_${hash.toString(36)}`;
 };
 
 const sortProformasList = (list) =>
@@ -106,6 +115,66 @@ const safeCall = (fn) => {
   }
 };
 
+/**
+ * Unifica en tiempo real TODOS los productos de tu Base de Datos:
+ *  1) Productos usados en cualquier proforma guardada en BD (conservando el último precio)
+ *  2) Productos guardados en la colección "products" (tienen prioridad de precio/edición)
+ *  3) Respeta eliminaciones (deleted: true) para que un producto borrado no reaparezca
+ */
+export const rebuildUnifiedProductCatalog = () => {
+  const byDesc = new Map();
+
+  // Paso 1: Extraer productos desde BD Proformas en orden cronológico (el más reciente gana)
+  const chronological = [...state.proformasList].sort((a, b) => {
+    const dDiff = String(a.date || '').localeCompare(String(b.date || ''));
+    if (dDiff !== 0) return dDiff;
+    return String(a.updatedAt || a.createdAt || '').localeCompare(
+      String(b.updatedAt || b.createdAt || '')
+    );
+  });
+
+  chronological.forEach((pf) => {
+    const items = Array.isArray(pf.items) ? pf.items : [];
+    items.forEach((it) => {
+      const desc = String(it?.desc || '').trim().toUpperCase();
+      if (!desc || desc === '-' || desc.length < 2) return;
+      const cost = parseFloat(it?.cost) || 0;
+      const price = parseFloat(it?.price) || 0;
+      const prev = byDesc.get(desc);
+      byDesc.set(desc, {
+        id: prev?.id || makeDerivedProductId(desc),
+        desc,
+        cost: cost > 0 ? cost : prev?.cost || 0,
+        price: price > 0 ? price : prev?.price || 0,
+        source: 'proformas',
+        docId: null
+      });
+    });
+  });
+
+  // Paso 2: Aplicar documentos explícitos de la colección "products" en Firestore
+  const rawDocs = Array.isArray(state.rawProductsDocs) ? state.rawProductsDocs : [];
+  rawDocs.forEach((prod) => {
+    if (!prod || !prod.desc) return;
+    if (prod.deleted) {
+      byDesc.delete(prod.desc);
+      return;
+    }
+    const prev = byDesc.get(prod.desc);
+    byDesc.set(prod.desc, {
+      id: prod.id,
+      desc: prod.desc,
+      cost: prod.cost > 0 ? prod.cost : prev?.cost || 0,
+      price: prod.price > 0 ? prod.price : prev?.price || 0,
+      source: 'products',
+      docId: prod.id
+    });
+  });
+
+  state.productCatalog = sortCatalogList(Array.from(byDesc.values()));
+  safeCall(callbacks.renderCatalogTable);
+};
+
 export const computeNextProfNumber = () => {
   let maxN = 0;
   state.proformasList.forEach((p) => {
@@ -116,12 +185,15 @@ export const computeNextProfNumber = () => {
 };
 
 export const notifyProformasUpdated = () => {
+  // Alimenta automáticamente el Catálogo y el Autocompletado con los productos de las proformas
+  rebuildUnifiedProductCatalog();
+
   const inputProf = document.getElementById('f_profNumber');
   if (
     inputProf &&
     (!inputProf.value ||
       inputProf.value === '...' ||
-      (!state.currentEditId && !state.draftRestored && inputProf.dataset.autoAssigned === '1'))
+      (!state.currentEditId && inputProf.dataset.autoAssigned === '1'))
   ) {
     inputProf.value = computeNextProfNumber();
     inputProf.dataset.autoAssigned = '1';
@@ -160,19 +232,20 @@ export const upsertProductInLocalState = (prodObj) => {
   if (!prodObj || !prodObj.id) return;
   const normalized = normalizeProductRecord(prodObj.id, prodObj);
   if (!normalized) return;
-  const idx = state.productCatalog.findIndex((p) => p.id === normalized.id);
+  if (!Array.isArray(state.rawProductsDocs)) state.rawProductsDocs = [];
+  const idx = state.rawProductsDocs.findIndex((p) => p.id === normalized.id);
   if (idx >= 0) {
-    state.productCatalog[idx] = { ...state.productCatalog[idx], ...normalized };
+    state.rawProductsDocs[idx] = { ...state.rawProductsDocs[idx], ...normalized };
   } else {
-    state.productCatalog.push(normalized);
+    state.rawProductsDocs.push(normalized);
   }
-  state.productCatalog = sortCatalogList(state.productCatalog);
-  safeCall(callbacks.renderCatalogTable);
+  rebuildUnifiedProductCatalog();
 };
 
 export const removeProductFromLocalState = (prodId) => {
-  state.productCatalog = state.productCatalog.filter((p) => p.id !== prodId);
-  safeCall(callbacks.renderCatalogTable);
+  if (!Array.isArray(state.rawProductsDocs)) state.rawProductsDocs = [];
+  state.rawProductsDocs = state.rawProductsDocs.filter((p) => p.id !== prodId);
+  rebuildUnifiedProductCatalog();
 };
 
 export const getFirebaseDebugInfo = () => ({
@@ -194,6 +267,8 @@ export const getCatalogDebugInfo = () => ({
   projectId: state.fbProjectId || EMBEDDED_FIREBASE_CONFIG.projectId || '--',
   productsPath: `artifacts/${state.fbAppId || '--'}/public/data/products`,
   catalogCount: state.productCatalog.length,
+  savedProductsCount: state.productCatalog.filter((p) => p.source === 'products').length,
+  derivedFromProformasCount: state.productCatalog.filter((p) => p.source === 'proformas').length,
   proformasCount: state.proformasList.length,
   lastError: state.fbLastError || '',
   legacySourceLabel: state.fbLegacyProductsSourceLabel || '',
@@ -298,7 +373,6 @@ export const formatFirebaseErrorEs = (err) => {
   return `Error de Firebase (${code || 'red'}): ${msg}`;
 };
 
-// Revisa rutas anteriores si la colección de proformas actual está vacía
 const checkLegacyProformasPath = async () => {
   if (!state.fbDb || !state.fbUser) return;
   state.fbLegacySourceType = '';
@@ -335,7 +409,6 @@ const checkLegacyProformasPath = async () => {
   } catch (_) {}
 };
 
-// Revisa rutas anteriores si la colección de productos actual está vacía
 const checkLegacyProductsPath = async () => {
   if (!state.fbDb || !state.fbUser) return;
   state.fbLegacyProductsSourceType = '';
@@ -355,18 +428,14 @@ const checkLegacyProductsPath = async () => {
     label: 'products (colección raíz)',
     colRef: () => collection(state.fbDb, 'products')
   });
-  candidates.push({
-    type: 'artifact_catalog',
-    label: `artifacts/${state.fbAppId}/public/data/catalog`,
-    colRef: () => getFirestorePathCollection('catalog')
-  });
 
   for (const cand of candidates) {
     try {
       const snap = await withTimeout(getDocs(cand.colRef()), 4000, 'Timeout ruta legacy productos');
       let validCount = 0;
       snap.forEach((docSnap) => {
-        if (normalizeProductRecord(docSnap.id, docSnap.data())) validCount++;
+        const rec = normalizeProductRecord(docSnap.id, docSnap.data());
+        if (rec && !rec.deleted) validCount++;
       });
       if (validCount > 0) {
         state.fbLegacyProductsSourceType = cand.type;
@@ -420,20 +489,16 @@ export const migrateLegacyProducts = async () => {
   if (!ready || !state.fbLegacyProductsSourceType) return;
   try {
     setCloudStatus('syncing');
-    let sourceCol;
-    if (state.fbLegacyProductsSourceType === 'root_products') {
-      sourceCol = collection(state.fbDb, 'products');
-    } else if (state.fbLegacyProductsSourceType === 'artifact_catalog') {
-      sourceCol = getFirestorePathCollection('catalog');
-    } else {
-      sourceCol = getFirestorePathCollection('products', 'proformatech-enterprise');
-    }
+    const sourceCol =
+      state.fbLegacyProductsSourceType === 'root_products'
+        ? collection(state.fbDb, 'products')
+        : getFirestorePathCollection('products', 'proformatech-enterprise');
 
     const legacySnap = await withTimeout(getDocs(sourceCol), 10000, 'Timeout leyendo productos antiguos');
     let moved = 0;
     for (const d of legacySnap.docs) {
       const prod = normalizeProductRecord(d.id, d.data());
-      if (!prod) continue;
+      if (!prod || prod.deleted) continue;
       await withTimeout(
         setDoc(getFirestorePathDoc('products', d.id), sanitizeForFirestore(prod)),
         10000,
@@ -520,10 +585,10 @@ export const fetchProductsOnce = async (silent = false) => {
       if (normalized) prods.push(normalized);
     });
 
-    state.productCatalog = sortCatalogList(prods);
+    state.rawProductsDocs = prods;
     state.fbLastError = '';
 
-    if (prods.length === 0) {
+    if (prods.filter((p) => !p.deleted).length === 0) {
       await checkLegacyProductsPath();
     } else {
       state.fbLegacyProductsSourceType = '';
@@ -531,7 +596,7 @@ export const fetchProductsOnce = async (silent = false) => {
       state.fbLegacyProductsCount = 0;
     }
 
-    safeCall(callbacks.renderCatalogTable);
+    rebuildUnifiedProductCatalog();
     if (!silent) setCloudStatus('success');
     return true;
   } catch (err) {
@@ -615,7 +680,7 @@ export const startRealtimeSyncListeners = () => {
     }
   );
 
-  // 2. Proformas en tiempo real
+  // 2. Proformas en tiempo real (alimenta BD Proformas, Contratos, Clientes, Catálogo y Dashboard)
   const unsubProformas = onSnapshot(
     getFirestorePathCollection('proformas'),
     (snapshot) => {
@@ -637,7 +702,7 @@ export const startRealtimeSyncListeners = () => {
     }
   );
 
-  // 3. Catálogo de Productos (solo productos reales, separado de proformas)
+  // 3. Catálogo de Productos en tiempo real
   const unsubProducts = onSnapshot(
     getFirestorePathCollection('products'),
     (snapshot) => {
@@ -646,8 +711,8 @@ export const startRealtimeSyncListeners = () => {
         const normalized = normalizeProductRecord(docSnap.id, docSnap.data());
         if (normalized) prods.push(normalized);
       });
-      state.productCatalog = sortCatalogList(prods);
-      safeCall(callbacks.renderCatalogTable);
+      state.rawProductsDocs = prods;
+      rebuildUnifiedProductCatalog();
     },
     (err) => {
       console.error('[ProformaTech DB] Error listener productos:', err);
@@ -851,7 +916,7 @@ export const deleteProformaDoc = async (docId) => {
 export const saveCatalogProductDoc = async (prodId, dataObj) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  const cleanPayload = sanitizeForFirestore({ ...dataObj, id: prodId });
+  const cleanPayload = sanitizeForFirestore({ ...dataObj, id: prodId, deleted: false });
   await withTimeout(
     setDoc(getFirestorePathDoc('products', prodId), cleanPayload),
     10000,
@@ -860,15 +925,45 @@ export const saveCatalogProductDoc = async (prodId, dataObj) => {
   upsertProductInLocalState(cleanPayload);
 };
 
-export const deleteCatalogProductDoc = async (prodId) => {
+// Elimina un producto del Catálogo (si aún aparece en proformas viejas, lo oculta en BD)
+export const deleteCatalogProductDoc = async (prodId, prodDesc = '') => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
-  await withTimeout(
-    deleteDoc(getFirestorePathDoc('products', prodId)),
-    10000,
-    'Timeout al eliminar producto'
-  );
-  removeProductFromLocalState(prodId);
+
+  const upperDesc = String(prodDesc || '').trim().toUpperCase();
+  const existsInProformas =
+    Boolean(upperDesc) &&
+    state.proformasList.some((pf) =>
+      (pf.items || []).some((it) => String(it?.desc || '').trim().toUpperCase() === upperDesc)
+    );
+
+  if (existsInProformas) {
+    const tombstoneId = prodId && !String(prodId).startsWith('BD_') ? prodId : `DEL_${makeDerivedProductId(upperDesc)}`;
+    const payload = sanitizeForFirestore({
+      id: tombstoneId,
+      desc: upperDesc,
+      cost: 0,
+      price: 0,
+      deleted: true,
+      updatedAt: new Date().toISOString()
+    });
+    await withTimeout(
+      setDoc(getFirestorePathDoc('products', tombstoneId), payload),
+      10000,
+      'Timeout al ocultar producto del catálogo'
+    );
+    upsertProductInLocalState(payload);
+    return;
+  }
+
+  if (prodId && !String(prodId).startsWith('BD_')) {
+    await withTimeout(
+      deleteDoc(getFirestorePathDoc('products', prodId)),
+      10000,
+      'Timeout al eliminar producto'
+    );
+    removeProductFromLocalState(prodId);
+  }
 };
 
 export const testFirebaseWriteRead = async () => {
