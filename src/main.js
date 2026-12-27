@@ -14,9 +14,7 @@ import {
 
 import {
   retryFirebaseConnection,
-  copyRecommendedRules,
-  testFirebaseWriteRead,
-  migrateLegacyProformas
+  copyRecommendedRules
 } from './services/firebaseService.js';
 import {
   backupDatabase,
@@ -84,7 +82,9 @@ import {
   loadProforma,
   deleteProformaRecord,
   changeProformaStatus,
-  forceReloadProformas
+  forceReloadProformas,
+  testFirebaseWriteRead,
+  migrateLegacyProformas
 } from './modules/historyModal.js';
 import {
   openCatalogModal,
@@ -217,3 +217,16 @@ initProductAutocomplete();
 window.addEventListener('resize', adjustPreviewScale);
 
 initSecurityGate();
+
+/* PASO1_HISTORY_WINDOW_BIND */
+Object.assign(window, {
+  openHistory,
+  closeHistory,
+  renderHistoryTable,
+  loadProforma,
+  deleteProformaRecord,
+  changeProformaStatus,
+  forceReloadProformas,
+  testFirebaseWriteRead,
+  migrateLegacyProformas
+});

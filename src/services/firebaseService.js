@@ -19,7 +19,7 @@ import { state, callbacks } from '../config/state.js';
 
 let initPromiseInFlight = null;
 
-// Limpia undefined y NaN para que Firestore nunca rechace un setDoc/updateDoc
+// Sanitiza undefined y NaN antes de escribir en Firestore
 export const sanitizeForFirestore = (value) => {
   if (value === undefined) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -57,6 +57,7 @@ const normalizeProformaRecord = (docId, raw) => {
   return {
     ...raw,
     id: docId,
+    status: raw?.status || 'Solo Proforma',
     items: Array.isArray(parsedItems) ? parsedItems : []
   };
 };
@@ -73,14 +74,23 @@ const sortProformasList = (list) =>
     return String(b.profNumber || '').localeCompare(String(a.profNumber || ''));
   });
 
-const refreshOpenDashboard = () => {
-  const modal = document.getElementById('profitModal');
-  if (modal && !modal.classList.contains('hidden')) {
-    callbacks.renderDashboard();
+const safeCall = (fn) => {
+  try {
+    if (typeof fn === 'function') fn();
+  } catch (err) {
+    console.warn('[ProformaTech] Aviso refrescando vista secundaria:', err);
   }
 };
 
-// Refresca todos los módulos dependientes de proformas (BD Proformas, Contratos, Clientes, Dashboard)
+export const computeNextProfNumber = () => {
+  let maxN = 0;
+  state.proformasList.forEach((p) => {
+    const m = String(p.profNumber || '').match(/(\d+)$/);
+    if (m && parseInt(m[1], 10) > maxN) maxN = parseInt(m[1], 10);
+  });
+  return String(maxN + 1).padStart(4, '0');
+};
+
 export const notifyProformasUpdated = () => {
   const inputProf = document.getElementById('f_profNumber');
   if (
@@ -93,14 +103,17 @@ export const notifyProformasUpdated = () => {
     inputProf.dataset.autoAssigned = '1';
   }
 
-  callbacks.renderHistoryTable();
-  callbacks.updateClientDatalists();
-  callbacks.renderContractTable();
-  callbacks.updatePreview();
-  refreshOpenDashboard();
+  safeCall(callbacks.renderHistoryTable);
+  safeCall(callbacks.updateClientDatalists);
+  safeCall(callbacks.renderContractTable);
+  safeCall(callbacks.updatePreview);
+
+  const dashModal = document.getElementById('profitModal');
+  if (dashModal && !dashModal.classList.contains('hidden')) {
+    safeCall(callbacks.renderDashboard);
+  }
 };
 
-// Actualiza la lista en memoria de inmediato tras guardar/editar para respuesta instantánea
 export const upsertProformaInLocalState = (dataObj) => {
   if (!dataObj || !dataObj.id) return;
   const normalized = normalizeProformaRecord(dataObj.id, dataObj);
@@ -128,7 +141,7 @@ export const getFirebaseDebugInfo = () => ({
   proformasCount: state.proformasList.length,
   catalogCount: state.productCatalog.length,
   lastError: state.fbLastError || '',
-  legacyAppId: state.fbLegacyAppIdDetected || '',
+  legacySourceLabel: state.fbLegacySourceLabel || '',
   legacyCount: state.fbLegacyCount || 0
 });
 
@@ -147,7 +160,7 @@ export const setCloudStatus = (status) => {
     }
     setTimeout(() => {
       ind.innerHTML = `<div class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></div> <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Firebase</span>`;
-      callbacks.refreshIcons();
+      safeCall(callbacks.refreshIcons);
     }, 2600);
   } else if (status === 'error') {
     ind.innerHTML = `<i data-lucide="cloud-off" class="w-3 h-3 text-red-500"></i> <span class="text-[10px] text-red-600 font-bold uppercase">Sin Conexión</span>`;
@@ -156,7 +169,7 @@ export const setCloudStatus = (status) => {
       badge.innerText = 'Error de Conexión';
     }
   }
-  callbacks.refreshIcons();
+  safeCall(callbacks.refreshIcons);
 };
 
 export const clearFirestoreListeners = () => {
@@ -190,9 +203,9 @@ export const updateFirebaseDiagnosticUI = () => {
 
   const historyModal = document.getElementById('historyModal');
   if (historyModal && !historyModal.classList.contains('hidden')) {
-    callbacks.renderHistoryTable();
+    safeCall(callbacks.renderHistoryTable);
   }
-  callbacks.refreshIcons();
+  safeCall(callbacks.refreshIcons);
 };
 
 export const formatFirebaseErrorEs = (err) => {
@@ -205,10 +218,10 @@ export const formatFirebaseErrorEs = (err) => {
     msg.includes('API_KEY_HTTP_REFERRER_BLOCKED') ||
     code === 'auth/requests-from-referer-are-blocked'
   ) {
-    return `Tu API Key en Google Cloud bloqueó el dominio actual (${origin}). Abre Google Cloud Console → Credenciales → tu API Key y agrega "${origin}/*" en Sitios web permitidos.`;
+    return `Tu API Key en Google Cloud bloqueó el dominio actual (${origin}). En Google Cloud Console → Credenciales → API Key agrega "${origin}/*" en Sitios web permitidos.`;
   }
   if (code === 'auth/api-key-not-valid' || msg.includes('API key not valid')) {
-    return 'La apiKey configurada en src/cliente.config.js no es válida o fue revocada en Google Cloud.';
+    return 'La apiKey configurada en src/cliente.config.js no es válida o fue revocada.';
   }
   if (
     code === 'auth/operation-not-allowed' ||
@@ -221,72 +234,80 @@ export const formatFirebaseErrorEs = (err) => {
     return `Permiso denegado por las Reglas de Firestore en "${state.fbProjectId}". Ve a Firestore Database → Reglas y permite read, write si request.auth != null.`;
   }
   if (msg.includes('Timeout') || msg.includes('Tiempo de espera')) {
-    return `Firestore ("${state.fbProjectId}") tardó demasiado en responder. Verifica tu conexión y que Firestore Database ya esté creado en Firebase Console.`;
+    return `Firestore ("${state.fbProjectId}") tardó demasiado en responder. Revisa tu conexión o que Firestore Database esté creado.`;
   }
   return `Error de Firebase (${code || 'red'}): ${msg}`;
 };
 
-export const computeNextProfNumber = () => {
-  let maxN = 0;
-  state.proformasList.forEach((p) => {
-    const m = String(p.profNumber || '').match(/(\d+)$/);
-    if (m && parseInt(m[1], 10) > maxN) maxN = parseInt(m[1], 10);
-  });
-  return String(maxN + 1).padStart(4, '0');
-};
-
-// Revisa si existen proformas antiguas en la ruta legacy "proformatech-enterprise"
+// Revisa rutas anteriores si la colección actual está vacía (para no perder historial previo)
 const checkLegacyProformasPath = async () => {
   if (!state.fbDb || !state.fbUser) return;
-  const legacyId = 'proformatech-enterprise';
-  if (state.fbAppId === legacyId) return;
-  try {
-    const snap = await withTimeout(
-      getDocs(getFirestorePathCollection('proformas', legacyId)),
-      6000,
-      'Timeout verificando ruta anterior'
-    );
-    if (snap.size > 0) {
-      state.fbLegacyAppIdDetected = legacyId;
-      state.fbLegacyCount = snap.size;
-    } else {
-      state.fbLegacyAppIdDetected = '';
-      state.fbLegacyCount = 0;
-    }
-  } catch (_) {
-    state.fbLegacyAppIdDetected = '';
-    state.fbLegacyCount = 0;
+  state.fbLegacySourceType = '';
+  state.fbLegacySourceLabel = '';
+  state.fbLegacyCount = 0;
+
+  // 1) Ruta legacy artifacts/proformatech-enterprise/public/data/proformas
+  if (state.fbAppId !== 'proformatech-enterprise') {
+    try {
+      const snap = await withTimeout(
+        getDocs(getFirestorePathCollection('proformas', 'proformatech-enterprise')),
+        5000,
+        'Timeout ruta legacy'
+      );
+      if (snap.size > 0) {
+        state.fbLegacySourceType = 'artifact_enterprise';
+        state.fbLegacySourceLabel = 'artifacts/proformatech-enterprise/public/data/proformas';
+        state.fbLegacyCount = snap.size;
+        return;
+      }
+    } catch (_) {}
   }
+
+  // 2) Ruta raíz proformas (por si existía en una versión vieja)
+  try {
+    const rootSnap = await withTimeout(
+      getDocs(collection(state.fbDb, 'proformas')),
+      5000,
+      'Timeout ruta raíz'
+    );
+    if (rootSnap.size > 0) {
+      state.fbLegacySourceType = 'root_proformas';
+      state.fbLegacySourceLabel = 'proformas (colección raíz)';
+      state.fbLegacyCount = rootSnap.size;
+    }
+  } catch (_) {}
 };
 
-// Importa proformas desde la ruta legacy hacia la ruta actual en un clic
 export const migrateLegacyProformas = async () => {
   const ready = await ensureFirebaseReady();
-  if (!ready || !state.fbLegacyAppIdDetected) return;
+  if (!ready || !state.fbLegacySourceType) return;
   try {
     setCloudStatus('syncing');
-    const legacySnap = await withTimeout(
-      getDocs(getFirestorePathCollection('proformas', state.fbLegacyAppIdDetected)),
-      10000,
-      'Timeout leyendo proformas antiguas'
-    );
+    const sourceCol =
+      state.fbLegacySourceType === 'root_proformas'
+        ? collection(state.fbDb, 'proformas')
+        : getFirestorePathCollection('proformas', 'proformatech-enterprise');
+
+    const legacySnap = await withTimeout(getDocs(sourceCol), 10000, 'Timeout leyendo proformas antiguas');
     let moved = 0;
     for (const d of legacySnap.docs) {
       const data = normalizeProformaRecord(d.id, d.data());
       await withTimeout(
         setDoc(getFirestorePathDoc('proformas', d.id), sanitizeForFirestore(data)),
         10000,
-        'Timeout copiando proforma antigua'
+        'Timeout migrando proforma'
       );
       moved++;
     }
-    state.fbLegacyAppIdDetected = '';
+
+    state.fbLegacySourceType = '';
+    state.fbLegacySourceLabel = '';
     state.fbLegacyCount = 0;
     await fetchProformasOnce(true);
     setCloudStatus('success');
-    callbacks.showToast(`Se recuperaron ${moved} proforma(s) de la ruta anterior.`);
+    callbacks.showToast(`Se recuperaron ${moved} proforma(s) a tu BD Proformas actual.`);
   } catch (err) {
-    console.error('[ProformaTech DB] Error migrando proformas legacy:', err);
+    console.error('[ProformaTech DB] Error migrando proformas:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     setCloudStatus('error');
     updateFirebaseDiagnosticUI();
@@ -294,7 +315,6 @@ export const migrateLegacyProformas = async () => {
   }
 };
 
-// Lectura directa (getDocs) para asegurar que BD Proformas y Contratos siempre carguen datos reales
 export const fetchProformasOnce = async (silent = false) => {
   const ready = await ensureFirebaseReady();
   if (!ready) {
@@ -306,7 +326,7 @@ export const fetchProformasOnce = async (silent = false) => {
     const snap = await withTimeout(
       getDocs(getFirestorePathCollection('proformas')),
       10000,
-      'Timeout al consultar la colección de proformas en Firestore'
+      'Timeout al consultar proformas en Firestore'
     );
 
     const list = [];
@@ -320,7 +340,8 @@ export const fetchProformasOnce = async (silent = false) => {
     if (list.length === 0) {
       await checkLegacyProformasPath();
     } else {
-      state.fbLegacyAppIdDetected = '';
+      state.fbLegacySourceType = '';
+      state.fbLegacySourceLabel = '';
       state.fbLegacyCount = 0;
     }
 
@@ -355,7 +376,7 @@ export const loadCompanyConfigOnce = async () => {
           ...(data.customFirebase || {})
         }
       };
-      callbacks.applyCompanyConfigToUI(false);
+      safeCall(() => callbacks.applyCompanyConfigToUI(false));
     } else {
       await withTimeout(
         setDoc(
@@ -368,13 +389,13 @@ export const loadCompanyConfigOnce = async () => {
         8000,
         'Timeout al crear configuración inicial en Firestore'
       );
-      callbacks.applyCompanyConfigToUI(false);
+      safeCall(() => callbacks.applyCompanyConfigToUI(false));
     }
   } catch (err) {
-    console.error('[ProformaTech DB] Error leyendo configuración de empresa:', err);
+    console.error('[ProformaTech DB] Error leyendo configuración:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     updateFirebaseDiagnosticUI();
-    callbacks.applyCompanyConfigToUI(false);
+    safeCall(() => callbacks.applyCompanyConfigToUI(false));
   }
 };
 
@@ -398,12 +419,11 @@ export const startRealtimeSyncListeners = () => {
         };
         state.fbLastError = '';
         updateFirebaseDiagnosticUI();
-        callbacks.applyCompanyConfigToUI(true);
-        refreshOpenDashboard();
+        safeCall(() => callbacks.applyCompanyConfigToUI(true));
       }
     },
     (err) => {
-      console.error('[ProformaTech DB] Error en suscripción de configuración:', err);
+      console.error('[ProformaTech DB] Error listener configuración:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
       updateFirebaseDiagnosticUI();
     }
@@ -424,32 +444,34 @@ export const startRealtimeSyncListeners = () => {
       notifyProformasUpdated();
     },
     (err) => {
-      console.error('[ProformaTech DB] Error en suscripción de proformas:', err);
+      console.error('[ProformaTech DB] Error listener proformas:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
       updateFirebaseDiagnosticUI();
       setCloudStatus('error');
     }
   );
 
-  // 3. Catálogo de Productos
+  // 3. Catálogo de Productos (solo productos, separado de proformas)
   const unsubProducts = onSnapshot(
     getFirestorePathCollection('products'),
     (snapshot) => {
       const prods = [];
       snapshot.forEach((docSnap) => {
         const d = docSnap.data();
+        // Filtra por seguridad para garantizar que solo entren productos reales
+        if (!d || typeof d.desc !== 'string' || !d.desc.trim()) return;
         prods.push({
           id: docSnap.id,
-          desc: (d.desc || '').toUpperCase(),
+          desc: d.desc.trim().toUpperCase(),
           cost: parseFloat(d.cost) || 0,
           price: parseFloat(d.price) || 0
         });
       });
       state.productCatalog = prods.sort((a, b) => a.desc.localeCompare(b.desc));
-      callbacks.renderCatalogTable();
+      safeCall(callbacks.renderCatalogTable);
     },
     (err) => {
-      console.error('[ProformaTech DB] Error en suscripción de productos:', err);
+      console.error('[ProformaTech DB] Error listener productos:', err);
     }
   );
 
@@ -516,7 +538,7 @@ export const initFirebaseEngine = async (overrideConfig = null) => {
       setCloudStatus(state.fbLastError ? 'error' : 'success');
       return !state.fbLastError;
     } catch (err) {
-      console.error('[ProformaTech DB] Error al inicializar Firebase:', err);
+      console.error('[ProformaTech DB] Error inicializando Firebase:', err);
       state.fbLastError = formatFirebaseErrorEs(err);
       setCloudStatus('error');
       updateFirebaseDiagnosticUI();
@@ -541,7 +563,7 @@ export const saveCompanyConfigDoc = async (configObj) => {
   await withTimeout(
     setDoc(getFirestorePathDoc('settings', 'company_config'), sanitizeForFirestore(configObj)),
     10000,
-    'Timeout al guardar configuración en Firestore'
+    'Timeout al guardar configuración'
   );
 };
 
@@ -552,9 +574,8 @@ export const saveProformaDoc = async (docId, dataObj) => {
   await withTimeout(
     setDoc(getFirestorePathDoc('proformas', docId), cleanPayload),
     12000,
-    'Timeout al escribir la proforma en Firestore. Revisa tu conexión o Reglas de Firestore.'
+    'Timeout al escribir la proforma en Firestore.'
   );
-  // Actualización inmediata en memoria para reflejarse al instante en BD Proformas y Contratos
   upsertProformaInLocalState(cleanPayload);
 };
 
@@ -565,7 +586,7 @@ export const updateProformaStatusDoc = async (docId, newStatus) => {
   await withTimeout(
     updateDoc(getFirestorePathDoc('proformas', docId), { status: newStatus, updatedAt }),
     10000,
-    'Timeout al actualizar el estado en Firestore'
+    'Timeout al actualizar estado en Firestore'
   );
   const existing = state.proformasList.find((p) => p.id === docId);
   if (existing) {
@@ -577,7 +598,7 @@ export const saveProformaImages = async (proformaId, imagesArray = []) => {
   if (!state.fbUser || !state.fbDb || !proformaId) return;
   const imgsCol = getProformaImagesCollection(proformaId);
 
-  const existingSnap = await withTimeout(getDocs(imgsCol), 10000, 'Timeout leyendo fotos existentes');
+  const existingSnap = await withTimeout(getDocs(imgsCol), 10000, 'Timeout leyendo fotos');
   const validList = Array.isArray(imagesArray) ? imagesArray.filter(Boolean) : [];
   const keepIds = new Set(validList.map((_, idx) => `img_${idx}`));
 
@@ -606,7 +627,7 @@ export const loadProformaImages = async (proformaId) => {
     const snap = await withTimeout(
       getDocs(getProformaImagesCollection(proformaId)),
       10000,
-      'Timeout cargando fotos de proforma'
+      'Timeout cargando fotos'
     );
     const rows = [];
     snap.forEach((docSnap) => {
@@ -618,7 +639,7 @@ export const loadProformaImages = async (proformaId) => {
     rows.sort((a, b) => a.index - b.index);
     return rows.map((r) => r.dataUrl);
   } catch (err) {
-    console.error('[ProformaTech DB] Error cargando fotos de la proforma:', err);
+    console.error('[ProformaTech DB] Error cargando fotos:', err);
     return [];
   }
 };
@@ -632,12 +653,12 @@ export const deleteProformaDoc = async (docId) => {
       await deleteDoc(imgDoc.ref);
     }
   } catch (err) {
-    console.warn('[ProformaTech DB] No se pudieron limpiar fotos asociadas:', err);
+    console.warn('[ProformaTech DB] Aviso limpiando fotos asociadas:', err);
   }
   await withTimeout(
     deleteDoc(getFirestorePathDoc('proformas', docId)),
     10000,
-    'Timeout al eliminar proforma en Firestore'
+    'Timeout al eliminar proforma'
   );
   removeProformaFromLocalState(docId);
 };
@@ -648,7 +669,7 @@ export const saveCatalogProductDoc = async (prodId, dataObj) => {
   await withTimeout(
     setDoc(getFirestorePathDoc('products', prodId), sanitizeForFirestore(dataObj)),
     10000,
-    'Timeout al guardar producto en Firestore'
+    'Timeout al guardar producto'
   );
 };
 
@@ -658,11 +679,10 @@ export const deleteCatalogProductDoc = async (prodId) => {
   await withTimeout(
     deleteDoc(getFirestorePathDoc('products', prodId)),
     10000,
-    'Timeout al eliminar producto en Firestore'
+    'Timeout al eliminar producto'
   );
 };
 
-// Prueba real de escritura/lectura/borrado en Firestore desde BD Proformas
 export const testFirebaseWriteRead = async () => {
   try {
     setCloudStatus('syncing');
@@ -675,19 +695,19 @@ export const testFirebaseWriteRead = async () => {
     await withTimeout(
       setDoc(probeRef, { ok: true, uid: state.fbUser.uid, checkedAt: new Date().toISOString() }),
       8000,
-      'Timeout al escribir prueba en Firestore'
+      'Timeout escribiendo prueba en Firestore'
     );
-    await withTimeout(getDoc(probeRef), 8000, 'Timeout al leer prueba en Firestore');
-    await withTimeout(deleteDoc(probeRef), 8000, 'Timeout al limpiar prueba en Firestore');
+    await withTimeout(getDoc(probeRef), 8000, 'Timeout leyendo prueba en Firestore');
+    await withTimeout(deleteDoc(probeRef), 8000, 'Timeout limpiando prueba en Firestore');
 
     state.fbLastError = '';
     await fetchProformasOnce(true);
     setCloudStatus('success');
     updateFirebaseDiagnosticUI();
-    callbacks.showToast(`¡Prueba OK! Lectura y escritura activas en "${state.fbProjectId}" (${state.proformasList.length} proformas).`);
+    callbacks.showToast(`Conexión OK en "${state.fbProjectId}" (${state.proformasList.length} proformas).`);
     return true;
   } catch (err) {
-    console.error('[ProformaTech DB] Falló prueba de escritura/lectura:', err);
+    console.error('[ProformaTech DB] Falló prueba de BD:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     setCloudStatus('error');
     updateFirebaseDiagnosticUI();
@@ -700,9 +720,9 @@ export const retryFirebaseConnection = async () => {
   callbacks.showToast(`Reintentando conexión con ${state.fbProjectId}...`);
   const ok = await initFirebaseEngine();
   if (ok) {
-    callbacks.showToast(`¡Conectado correctamente a ${state.fbProjectId}! (${state.proformasList.length} proformas)`);
+    callbacks.showToast(`Conectado a ${state.fbProjectId} (${state.proformasList.length} proformas).`);
   } else {
-    callbacks.showToast(state.fbLastError || 'Aún sin conexión. Revisa el aviso amarillo.');
+    callbacks.showToast(state.fbLastError || 'Sin conexión. Revisa el aviso amarillo.');
   }
 };
 

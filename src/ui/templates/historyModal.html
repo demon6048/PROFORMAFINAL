@@ -1,0 +1,65 @@
+<!-- MODAL INDEPENDIENTE: BASE DE DATOS DE PROFORMAS -->
+<div id="historyModal" class="hidden fixed inset-0 bg-brand-dark/65 backdrop-blur-md z-[60] flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-6xl rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden border border-slate-200">
+        <!-- Cabecera -->
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row justify-between lg:items-center bg-slate-50 gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-brand-corp text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="database" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-black text-brand-dark uppercase tracking-wide leading-tight">
+                            Base de Datos de Proformas
+                        </h2>
+                        <p class="text-[11px] text-slate-500 font-medium">
+                            Consulta, filtra, cambia el estado (Solo Proforma / Aprobado / Terminado) o carga al editor
+                        </p>
+                    </div>
+                </div>
+                <button onclick="window.closeHistory()" class="lg:hidden p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-slate-200/70 transition-colors" title="Cerrar">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="filterHistoryStatus" onchange="window.renderHistoryTable()" class="px-3 py-2 border border-slate-300 bg-white rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-brand-accent">
+                    <option value="ALL">Todos los estados</option>
+                    <option value="Solo Proforma">Solo Proforma</option>
+                    <option value="Aprobado">Aprobado</option>
+                    <option value="Terminado">Terminado</option>
+                </select>
+                <div class="relative flex-1 sm:flex-none">
+                    <input type="text" id="searchHistory" oninput="window.renderHistoryTable()" placeholder="Buscar cliente, N° o DNI/RUC..." class="w-full sm:w-64 pl-3 pr-8 py-2 border border-slate-300 bg-white rounded-xl text-xs sm:text-sm focus:outline-none focus:border-brand-accent">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+                <button onclick="window.closeHistory()" class="hidden lg:inline-flex p-2 text-slate-400 hover:text-rose-500 rounded-xl hover:bg-slate-200/70 transition-colors" title="Cerrar">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Cuerpo -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/90 space-y-4">
+            <!-- Barra de estado y diagnóstico en vivo de Firebase -->
+            <div id="historyDbStatusBar"></div>
+
+            <!-- Tabla de Proformas -->
+            <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
+                <table class="w-full text-left min-w-[780px]">
+                    <thead class="bg-slate-100 text-slate-500 text-[10px] uppercase font-black tracking-wider border-b border-slate-200">
+                        <tr>
+                            <th class="py-3 px-4">Fecha / Hora</th>
+                            <th class="py-3 px-4">Proforma</th>
+                            <th class="py-3 px-4">Cliente</th>
+                            <th class="py-3 px-4 text-right">Venta Total</th>
+                            <th class="py-3 px-4 text-center">Estado</th>
+                            <th class="py-3 px-4 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dbTableBody" class="text-sm divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

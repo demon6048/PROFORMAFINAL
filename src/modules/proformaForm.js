@@ -54,6 +54,7 @@ const compressEvidenceImage = (file, maxDim = 1100, quality = 0.78) =>
     reader.readAsDataURL(file);
   });
 
+// Guarda únicamente los ítems (productos) en la colección "products" para autorrelleno
 const syncItemsToCatalog = async (itemsList) => {
   if (!state.fbUser || !state.fbDb || !Array.isArray(itemsList)) {
     return { added: 0, updated: 0 };
@@ -403,22 +404,19 @@ export const saveProforma = async (btn) => {
     };
 
     setCloudStatus('syncing');
-    // 1. Guardado principal en Firestore + actualización instantánea en BD Proformas y Contratos
     await saveProformaDoc(docId, dataObj);
     state.currentEditId = docId;
 
-    // 2. Fotos anexas en bloque aislado
     let imgWarn = false;
     if (state.proformaImages.length > 0 || (existingRecord?.imagesCount || 0) > 0) {
       try {
         await saveProformaImages(docId, state.proformaImages);
       } catch (imgErr) {
         imgWarn = true;
-        console.error('[ProformaTech DB] Proforma guardada, pero falló guardar fotos:', imgErr);
+        console.error('[ProformaTech DB] Aviso guardando fotos:', imgErr);
       }
     }
 
-    // 3. Catálogo de productos en bloque aislado
     let added = 0;
     let updated = 0;
     try {
@@ -426,15 +424,12 @@ export const saveProforma = async (btn) => {
       added = res.added;
       updated = res.updated;
     } catch (catErr) {
-      console.error('[ProformaTech DB] Proforma guardada, pero falló sincronizar catálogo:', catErr);
+      console.error('[ProformaTech DB] Aviso sincronizando productos:', catErr);
     }
 
-    // 4. Autoguardado de borrador en bloque aislado (nunca bloquea ni revierte el guardado)
     try {
       await saveAutoDraft(true);
-    } catch (draftErr) {
-      console.warn('[ProformaTech DB] Aviso en borrador automático:', draftErr);
-    }
+    } catch (_) {}
 
     setCloudStatus('success');
     if (btn) btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Guardado!';
@@ -447,8 +442,8 @@ export const saveProforma = async (btn) => {
 
     callbacks.showToast(
       extras.length > 0
-        ? `Proforma ${prefix}${cleanCode} guardada en BD (${extras.join(' • ')}).`
-        : `Proforma ${prefix}${cleanCode} guardada correctamente en BD Proformas.`
+        ? `Proforma ${prefix}${cleanCode} guardada (${extras.join(' • ')}).`
+        : `Proforma ${prefix}${cleanCode} guardada en BD Proformas.`
     );
   } catch (e) {
     console.error('[ProformaTech DB] Error guardando proforma:', e);
