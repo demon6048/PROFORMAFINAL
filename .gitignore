@@ -7,3 +7,4 @@ dist
 parche-*.mjs
 .backup-bd-fix-*
 .github-cuentas.json
+.backup-*

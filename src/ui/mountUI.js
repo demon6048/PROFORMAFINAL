@@ -3,6 +3,7 @@ import headerHtml from './templates/header.html?raw';
 import editorPanelHtml from './templates/editorPanel.html?raw';
 import previewPanelHtml from './templates/previewPanel.html?raw';
 import modalsHtml from './templates/modals.html?raw';
+import catalogModalHtml from './templates/catalogModal.html?raw';
 import historyModalHtml from './templates/historyModal.html?raw';
 import dashboardModalHtml from './templates/dashboardModal.html?raw';
 
@@ -20,10 +21,8 @@ export const mountAppUI = () => {
     </main>
   `;
 
-  // Limpia cualquier #historyModal antiguo que haya quedado dentro de modals.html
+  // BD Proformas en contenedor independiente
   appRoot.querySelectorAll('#historyModal').forEach((el) => el.remove());
-
-  // Monta BD Proformas en su propio host de nivel superior (inmune a modales rotos)
   let historyHost = document.getElementById('historyModalHost');
   if (!historyHost) {
     historyHost = document.createElement('div');
@@ -32,14 +31,23 @@ export const mountAppUI = () => {
   }
   historyHost.innerHTML = historyModalHtml;
 
-  // Monta el Dashboard en su propio contenedor independiente fuera de modals.html
+  // Catálogo en contenedor independiente fuera de modals.html
+  appRoot.querySelectorAll('#catalogModal').forEach((el) => el.remove());
+  let catalogHost = document.getElementById('catalogModalHost');
+  if (!catalogHost) {
+    catalogHost = document.createElement('div');
+    catalogHost.id = 'catalogModalHost';
+    document.body.appendChild(catalogHost);
+  }
+  catalogHost.innerHTML = catalogModalHtml;
+
+  // Dashboard en contenedor independiente
+  appRoot.querySelectorAll('#profitModal').forEach((el) => el.remove());
   let dashHost = document.getElementById('dashboardModalHost');
   if (!dashHost) {
     dashHost = document.createElement('div');
     dashHost.id = 'dashboardModalHost';
     document.body.appendChild(dashHost);
   }
-  const staleDash = appRoot.querySelector('#profitModal');
-  if (staleDash) staleDash.remove();
   dashHost.innerHTML = dashboardModalHtml;
 };

@@ -62,6 +62,27 @@ const normalizeProformaRecord = (docId, raw) => {
   };
 };
 
+// Valida estrictamente que sea un producto y nunca una proforma
+const normalizeProductRecord = (docId, raw) => {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.profNumber || raw.clientName || Array.isArray(raw.items)) return null;
+
+  const rawDesc = raw.desc ?? raw.descripcion ?? raw.description ?? raw.name ?? raw.nombre ?? '';
+  if (typeof rawDesc !== 'string' || !rawDesc.trim()) return null;
+
+  const costVal = parseFloat(raw.cost ?? raw.costo ?? 0);
+  const priceVal = parseFloat(raw.price ?? raw.precio ?? 0);
+
+  return {
+    id: docId,
+    desc: rawDesc.trim().toUpperCase(),
+    cost: Number.isFinite(costVal) ? costVal : 0,
+    price: Number.isFinite(priceVal) ? priceVal : 0,
+    createdAt: raw.createdAt || '',
+    updatedAt: raw.updatedAt || ''
+  };
+};
+
 const sortProformasList = (list) =>
   [...list].sort((a, b) => {
     const dA = new Date(a.date || 0).getTime() || 0;
@@ -73,6 +94,9 @@ const sortProformasList = (list) =>
     if (uDiff !== 0) return uDiff;
     return String(b.profNumber || '').localeCompare(String(a.profNumber || ''));
   });
+
+const sortCatalogList = (list) =>
+  [...list].sort((a, b) => String(a.desc || '').localeCompare(String(b.desc || '')));
 
 const safeCall = (fn) => {
   try {
@@ -132,17 +156,48 @@ export const removeProformaFromLocalState = (docId) => {
   notifyProformasUpdated();
 };
 
+export const upsertProductInLocalState = (prodObj) => {
+  if (!prodObj || !prodObj.id) return;
+  const normalized = normalizeProductRecord(prodObj.id, prodObj);
+  if (!normalized) return;
+  const idx = state.productCatalog.findIndex((p) => p.id === normalized.id);
+  if (idx >= 0) {
+    state.productCatalog[idx] = { ...state.productCatalog[idx], ...normalized };
+  } else {
+    state.productCatalog.push(normalized);
+  }
+  state.productCatalog = sortCatalogList(state.productCatalog);
+  safeCall(callbacks.renderCatalogTable);
+};
+
+export const removeProductFromLocalState = (prodId) => {
+  state.productCatalog = state.productCatalog.filter((p) => p.id !== prodId);
+  safeCall(callbacks.renderCatalogTable);
+};
+
 export const getFirebaseDebugInfo = () => ({
   connected: Boolean(state.fbUser && state.fbDb),
   projectId: state.fbProjectId || EMBEDDED_FIREBASE_CONFIG.projectId || '--',
   appId: state.fbAppId || '--',
   uid: state.fbUser?.uid || null,
   proformasPath: `artifacts/${state.fbAppId || '--'}/public/data/proformas`,
+  productsPath: `artifacts/${state.fbAppId || '--'}/public/data/products`,
   proformasCount: state.proformasList.length,
   catalogCount: state.productCatalog.length,
   lastError: state.fbLastError || '',
   legacySourceLabel: state.fbLegacySourceLabel || '',
   legacyCount: state.fbLegacyCount || 0
+});
+
+export const getCatalogDebugInfo = () => ({
+  connected: Boolean(state.fbUser && state.fbDb),
+  projectId: state.fbProjectId || EMBEDDED_FIREBASE_CONFIG.projectId || '--',
+  productsPath: `artifacts/${state.fbAppId || '--'}/public/data/products`,
+  catalogCount: state.productCatalog.length,
+  proformasCount: state.proformasList.length,
+  lastError: state.fbLastError || '',
+  legacySourceLabel: state.fbLegacyProductsSourceLabel || '',
+  legacyCount: state.fbLegacyProductsCount || 0
 });
 
 export const setCloudStatus = (status) => {
@@ -205,6 +260,10 @@ export const updateFirebaseDiagnosticUI = () => {
   if (historyModal && !historyModal.classList.contains('hidden')) {
     safeCall(callbacks.renderHistoryTable);
   }
+  const catalogModal = document.getElementById('catalogModal');
+  if (catalogModal && !catalogModal.classList.contains('hidden')) {
+    safeCall(callbacks.renderCatalogTable);
+  }
   safeCall(callbacks.refreshIcons);
 };
 
@@ -239,20 +298,19 @@ export const formatFirebaseErrorEs = (err) => {
   return `Error de Firebase (${code || 'red'}): ${msg}`;
 };
 
-// Revisa rutas anteriores si la colección actual está vacía (para no perder historial previo)
+// Revisa rutas anteriores si la colección de proformas actual está vacía
 const checkLegacyProformasPath = async () => {
   if (!state.fbDb || !state.fbUser) return;
   state.fbLegacySourceType = '';
   state.fbLegacySourceLabel = '';
   state.fbLegacyCount = 0;
 
-  // 1) Ruta legacy artifacts/proformatech-enterprise/public/data/proformas
   if (state.fbAppId !== 'proformatech-enterprise') {
     try {
       const snap = await withTimeout(
         getDocs(getFirestorePathCollection('proformas', 'proformatech-enterprise')),
         5000,
-        'Timeout ruta legacy'
+        'Timeout ruta legacy proformas'
       );
       if (snap.size > 0) {
         state.fbLegacySourceType = 'artifact_enterprise';
@@ -263,12 +321,11 @@ const checkLegacyProformasPath = async () => {
     } catch (_) {}
   }
 
-  // 2) Ruta raíz proformas (por si existía en una versión vieja)
   try {
     const rootSnap = await withTimeout(
       getDocs(collection(state.fbDb, 'proformas')),
       5000,
-      'Timeout ruta raíz'
+      'Timeout ruta raíz proformas'
     );
     if (rootSnap.size > 0) {
       state.fbLegacySourceType = 'root_proformas';
@@ -276,6 +333,49 @@ const checkLegacyProformasPath = async () => {
       state.fbLegacyCount = rootSnap.size;
     }
   } catch (_) {}
+};
+
+// Revisa rutas anteriores si la colección de productos actual está vacía
+const checkLegacyProductsPath = async () => {
+  if (!state.fbDb || !state.fbUser) return;
+  state.fbLegacyProductsSourceType = '';
+  state.fbLegacyProductsSourceLabel = '';
+  state.fbLegacyProductsCount = 0;
+
+  const candidates = [];
+  if (state.fbAppId !== 'proformatech-enterprise') {
+    candidates.push({
+      type: 'artifact_enterprise_products',
+      label: 'artifacts/proformatech-enterprise/public/data/products',
+      colRef: () => getFirestorePathCollection('products', 'proformatech-enterprise')
+    });
+  }
+  candidates.push({
+    type: 'root_products',
+    label: 'products (colección raíz)',
+    colRef: () => collection(state.fbDb, 'products')
+  });
+  candidates.push({
+    type: 'artifact_catalog',
+    label: `artifacts/${state.fbAppId}/public/data/catalog`,
+    colRef: () => getFirestorePathCollection('catalog')
+  });
+
+  for (const cand of candidates) {
+    try {
+      const snap = await withTimeout(getDocs(cand.colRef()), 4000, 'Timeout ruta legacy productos');
+      let validCount = 0;
+      snap.forEach((docSnap) => {
+        if (normalizeProductRecord(docSnap.id, docSnap.data())) validCount++;
+      });
+      if (validCount > 0) {
+        state.fbLegacyProductsSourceType = cand.type;
+        state.fbLegacyProductsSourceLabel = cand.label;
+        state.fbLegacyProductsCount = validCount;
+        return;
+      }
+    } catch (_) {}
+  }
 };
 
 export const migrateLegacyProformas = async () => {
@@ -308,6 +408,48 @@ export const migrateLegacyProformas = async () => {
     callbacks.showToast(`Se recuperaron ${moved} proforma(s) a tu BD Proformas actual.`);
   } catch (err) {
     console.error('[ProformaTech DB] Error migrando proformas:', err);
+    state.fbLastError = formatFirebaseErrorEs(err);
+    setCloudStatus('error');
+    updateFirebaseDiagnosticUI();
+    callbacks.showToast(state.fbLastError);
+  }
+};
+
+export const migrateLegacyProducts = async () => {
+  const ready = await ensureFirebaseReady();
+  if (!ready || !state.fbLegacyProductsSourceType) return;
+  try {
+    setCloudStatus('syncing');
+    let sourceCol;
+    if (state.fbLegacyProductsSourceType === 'root_products') {
+      sourceCol = collection(state.fbDb, 'products');
+    } else if (state.fbLegacyProductsSourceType === 'artifact_catalog') {
+      sourceCol = getFirestorePathCollection('catalog');
+    } else {
+      sourceCol = getFirestorePathCollection('products', 'proformatech-enterprise');
+    }
+
+    const legacySnap = await withTimeout(getDocs(sourceCol), 10000, 'Timeout leyendo productos antiguos');
+    let moved = 0;
+    for (const d of legacySnap.docs) {
+      const prod = normalizeProductRecord(d.id, d.data());
+      if (!prod) continue;
+      await withTimeout(
+        setDoc(getFirestorePathDoc('products', d.id), sanitizeForFirestore(prod)),
+        10000,
+        'Timeout migrando producto'
+      );
+      moved++;
+    }
+
+    state.fbLegacyProductsSourceType = '';
+    state.fbLegacyProductsSourceLabel = '';
+    state.fbLegacyProductsCount = 0;
+    await fetchProductsOnce(true);
+    setCloudStatus('success');
+    callbacks.showToast(`Se recuperaron ${moved} producto(s) a tu Catálogo actual.`);
+  } catch (err) {
+    console.error('[ProformaTech DB] Error migrando productos:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     setCloudStatus('error');
     updateFirebaseDiagnosticUI();
@@ -350,6 +492,50 @@ export const fetchProformasOnce = async (silent = false) => {
     return true;
   } catch (err) {
     console.error('[ProformaTech DB] Error en fetchProformasOnce:', err);
+    state.fbLastError = formatFirebaseErrorEs(err);
+    updateFirebaseDiagnosticUI();
+    setCloudStatus('error');
+    if (!silent) callbacks.showToast(state.fbLastError);
+    return false;
+  }
+};
+
+export const fetchProductsOnce = async (silent = false) => {
+  const ready = await ensureFirebaseReady();
+  if (!ready) {
+    if (!silent) callbacks.showToast(state.fbLastError || 'Sin conexión a Firebase.');
+    return false;
+  }
+  try {
+    if (!silent) setCloudStatus('syncing');
+    const snap = await withTimeout(
+      getDocs(getFirestorePathCollection('products')),
+      10000,
+      'Timeout al consultar productos en Firestore'
+    );
+
+    const prods = [];
+    snap.forEach((docSnap) => {
+      const normalized = normalizeProductRecord(docSnap.id, docSnap.data());
+      if (normalized) prods.push(normalized);
+    });
+
+    state.productCatalog = sortCatalogList(prods);
+    state.fbLastError = '';
+
+    if (prods.length === 0) {
+      await checkLegacyProductsPath();
+    } else {
+      state.fbLegacyProductsSourceType = '';
+      state.fbLegacyProductsSourceLabel = '';
+      state.fbLegacyProductsCount = 0;
+    }
+
+    safeCall(callbacks.renderCatalogTable);
+    if (!silent) setCloudStatus('success');
+    return true;
+  } catch (err) {
+    console.error('[ProformaTech DB] Error en fetchProductsOnce:', err);
     state.fbLastError = formatFirebaseErrorEs(err);
     updateFirebaseDiagnosticUI();
     setCloudStatus('error');
@@ -451,27 +637,22 @@ export const startRealtimeSyncListeners = () => {
     }
   );
 
-  // 3. Catálogo de Productos (solo productos, separado de proformas)
+  // 3. Catálogo de Productos (solo productos reales, separado de proformas)
   const unsubProducts = onSnapshot(
     getFirestorePathCollection('products'),
     (snapshot) => {
       const prods = [];
       snapshot.forEach((docSnap) => {
-        const d = docSnap.data();
-        // Filtra por seguridad para garantizar que solo entren productos reales
-        if (!d || typeof d.desc !== 'string' || !d.desc.trim()) return;
-        prods.push({
-          id: docSnap.id,
-          desc: d.desc.trim().toUpperCase(),
-          cost: parseFloat(d.cost) || 0,
-          price: parseFloat(d.price) || 0
-        });
+        const normalized = normalizeProductRecord(docSnap.id, docSnap.data());
+        if (normalized) prods.push(normalized);
       });
-      state.productCatalog = prods.sort((a, b) => a.desc.localeCompare(b.desc));
+      state.productCatalog = sortCatalogList(prods);
       safeCall(callbacks.renderCatalogTable);
     },
     (err) => {
       console.error('[ProformaTech DB] Error listener productos:', err);
+      state.fbLastError = formatFirebaseErrorEs(err);
+      updateFirebaseDiagnosticUI();
     }
   );
 
@@ -533,7 +714,11 @@ export const initFirebaseEngine = async (overrideConfig = null) => {
       if (txt) txt.innerText = `Sincronizando datos de ${state.fbProjectId}...`;
 
       startRealtimeSyncListeners();
-      await Promise.allSettled([loadCompanyConfigOnce(), fetchProformasOnce(true)]);
+      await Promise.allSettled([
+        loadCompanyConfigOnce(),
+        fetchProformasOnce(true),
+        fetchProductsOnce(true)
+      ]);
       updateFirebaseDiagnosticUI();
       setCloudStatus(state.fbLastError ? 'error' : 'success');
       return !state.fbLastError;
@@ -666,11 +851,13 @@ export const deleteProformaDoc = async (docId) => {
 export const saveCatalogProductDoc = async (prodId, dataObj) => {
   const ready = await ensureFirebaseReady();
   if (!ready) throw new Error(state.fbLastError || 'Sin conexión a Firebase');
+  const cleanPayload = sanitizeForFirestore({ ...dataObj, id: prodId });
   await withTimeout(
-    setDoc(getFirestorePathDoc('products', prodId), sanitizeForFirestore(dataObj)),
+    setDoc(getFirestorePathDoc('products', prodId), cleanPayload),
     10000,
     'Timeout al guardar producto'
   );
+  upsertProductInLocalState(cleanPayload);
 };
 
 export const deleteCatalogProductDoc = async (prodId) => {
@@ -681,6 +868,7 @@ export const deleteCatalogProductDoc = async (prodId) => {
     10000,
     'Timeout al eliminar producto'
   );
+  removeProductFromLocalState(prodId);
 };
 
 export const testFirebaseWriteRead = async () => {
@@ -701,10 +889,12 @@ export const testFirebaseWriteRead = async () => {
     await withTimeout(deleteDoc(probeRef), 8000, 'Timeout limpiando prueba en Firestore');
 
     state.fbLastError = '';
-    await fetchProformasOnce(true);
+    await Promise.allSettled([fetchProformasOnce(true), fetchProductsOnce(true)]);
     setCloudStatus('success');
     updateFirebaseDiagnosticUI();
-    callbacks.showToast(`Conexión OK en "${state.fbProjectId}" (${state.proformasList.length} proformas).`);
+    callbacks.showToast(
+      `Conexión OK en "${state.fbProjectId}" (${state.proformasList.length} proformas, ${state.productCatalog.length} productos).`
+    );
     return true;
   } catch (err) {
     console.error('[ProformaTech DB] Falló prueba de BD:', err);
@@ -720,7 +910,9 @@ export const retryFirebaseConnection = async () => {
   callbacks.showToast(`Reintentando conexión con ${state.fbProjectId}...`);
   const ok = await initFirebaseEngine();
   if (ok) {
-    callbacks.showToast(`Conectado a ${state.fbProjectId} (${state.proformasList.length} proformas).`);
+    callbacks.showToast(
+      `Conectado a ${state.fbProjectId} (${state.proformasList.length} proformas, ${state.productCatalog.length} productos).`
+    );
   } else {
     callbacks.showToast(state.fbLastError || 'Sin conexión. Revisa el aviso amarillo.');
   }

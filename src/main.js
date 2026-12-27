@@ -93,7 +93,12 @@ import {
   updateDatalist,
   addCatalogItem,
   deleteCatalogItem,
-  syncCatalogFromProformas
+  syncCatalogFromProformas,
+  editCatalogItem,
+  cancelCatalogEdit,
+  forceReloadCatalog,
+  handleCatalogFormKey,
+  migrateLegacyProducts
 } from './modules/catalogModal.js';
 import {
   openContractModal,
@@ -229,4 +234,31 @@ Object.assign(window, {
   forceReloadProformas,
   testFirebaseWriteRead,
   migrateLegacyProformas
+});
+
+/* PASO2_CATALOG_AND_DASH_BIND */
+Object.assign(callbacks, {
+  renderCatalogTable,
+  renderDashboard
+});
+
+Object.assign(window, {
+  openCatalogModal,
+  closeCatalogModal,
+  renderCatalogTable,
+  addCatalogItem,
+  editCatalogItem,
+  cancelCatalogEdit,
+  deleteCatalogItem,
+  syncCatalogFromProformas,
+  forceReloadCatalog,
+  handleCatalogFormKey,
+  migrateLegacyProducts,
+  openProfitModal,
+  closeProfitModal,
+  setDashPreset,
+  applyDashCustomFilters,
+  setDashLevelTab,
+  exportDashCSV,
+  openProformaFromDash
 });
